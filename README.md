@@ -3,8 +3,8 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20%7C%20Server-0078D6?style=flat-square&logo=windows)](https://microsoft.com)
 [![Runtime](https://img.shields.io/badge/.NET%20Framework-4.8%20(Native)-512BD4?style=flat-square&logo=dotnet)](https://dotnet.microsoft.com)
-[![Architecture](https://img.shields.io/badge/Architecture-C%23%20%2F%20WPF%20(MSIL)-brightgreen?style=flat-square)](https://github.com)
-[![Portability](https://img.shields.io/badge/Portability-100%25%20USB%20Plug--and--Play-orange?style=flat-square)](https://github.com)
+[![Architecture](https://img.shields.io/badge/Architecture-C%23%20%2F%20WPF%20(MSIL)-brightgreen?style=flat-square)](https://github.com/iqam101/zen-command)
+[![Portability](https://img.shields.io/badge/Portability-100%25%20USB%20Plug--and--Play-orange?style=flat-square)](https://github.com/iqam101/zen-command)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 
 ---
