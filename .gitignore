@@ -1,0 +1,28 @@
+# ==========================================
+# Zen Command - Git Ignore Rules
+# ==========================================
+
+# Visual Studio / MSBuild intermediate build output
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Debug logs & temporary files
+*.log
+*.old
+*.tmp
+*.bak
+*.swp
+
+# OS generated files
+Thumbs.db
+[Dd]esktop.ini
+.DS_Store
+
+# Re-include standalone release package for USB plug-and-play distribution
+!ZenCommand_USB_Package/
+!ZenCommand_USB_Package/**
