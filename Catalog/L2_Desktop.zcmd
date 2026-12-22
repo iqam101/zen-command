@@ -1,0 +1,1044 @@
+# ZEN COMMAND CATALOG - L2 DESKTOP / FIELD SUPPORT
+# Format is documented in Catalog/README.md
+
+@@ l2_port_test
+title: Test a TCP Port
+cat: Network & Connectivity
+lvl: L2
+icon: 🚪
+desc: Checks whether a TCP port on a remote host accepts connections.
+use: Tells you if a firewall or stopped service is blocking an app. Common: 443 web, 3389 RDP, 445 files, 1433 SQL.
+tags: port, tcp, telnet, firewall, test-netconnection
+param: Target | Host name or IP |
+param: Port | TCP port | 443
+script:
+Test-NetConnection -ComputerName $Target -Port $Port -WarningAction SilentlyContinue | Format-List ComputerName, RemoteAddress, RemotePort, InterfaceAlias, PingSucceeded, TcpTestSucceeded
+
+@@ l2_traceroute
+title: Trace Route
+cat: Network & Connectivity
+lvl: L2
+icon: 🛤️
+desc: Lists every network hop to a destination with response times.
+use: Shows where traffic stops or slows down. Stars on one middle hop are usually harmless.
+tags: tracert, route, hop, latency
+param: Target | Host name or IP | 8.8.8.8
+script:
+tracert.exe -d -h 20 -w 1000 $Target
+
+@@ l2_pathping
+title: Packet Loss per Hop (pathping)
+cat: Network & Connectivity
+lvl: L2
+icon: 📉
+desc: Measures packet loss at each hop. Takes about two minutes.
+use: Use for choppy calls or dropping VPN. Loss that continues to the last hop is the real problem.
+tags: pathping, packet loss, voip, vpn
+param: Target | Host name or IP | 8.8.8.8
+script:
+pathping.exe -n -q 20 -h 15 $Target
+
+@@ l2_adapters
+title: Network Adapter Details
+cat: Network & Connectivity
+lvl: L2
+icon: 🔌
+desc: Shows every adapter with link speed, driver version, driver date and error counters.
+use: A 100 Mbps link on a gigabit port means a bad cable. Rising errors mean a cable or driver fault.
+tags: nic, adapter, link speed, driver, errors
+script:
+Get-NetAdapter | Sort-Object Status | Format-Table Name, InterfaceDescription, Status, LinkSpeed, DriverVersion, DriverDate -AutoSize
+Get-NetAdapterStatistics -ErrorAction SilentlyContinue | Format-Table Name, ReceivedBytes, SentBytes, ReceivedPacketErrors, OutboundPacketErrors -AutoSize
+
+@@ l2_restart_adapter
+title: Restart Network Adapter
+cat: Network & Connectivity
+lvl: L2
+risk: danger
+admin: yes
+icon: ♻️
+desc: Disables and re-enables one adapter. The connection drops for a few seconds.
+use: Clears a stuck adapter without a reboot. Do not use it over a remote session.
+tags: adapter, reset, nic, disable, enable
+param: AdapterName | Adapter name | Wi-Fi
+script:
+Restart-NetAdapter -Name $AdapterName -Confirm:$false
+Start-Sleep 5
+Get-NetAdapter -Name $AdapterName | Format-Table Name, Status, LinkSpeed -AutoSize
+
+@@ l2_set_dns
+title: Set DNS Servers
+cat: Network & Connectivity
+lvl: L2
+risk: change
+admin: yes
+icon: 🧬
+desc: Sets fixed DNS servers on one adapter. Enter "auto" to return to DHCP.
+use: Test whether DNS is the fault. Never leave public DNS on a domain PC; it breaks sign-in and policies.
+tags: dns, static, server, 1.1.1.1, dhcp
+param: AdapterName | Adapter name | Wi-Fi
+param: DnsServers | DNS servers (comma separated) or auto | auto
+script:
+if ($DnsServers -eq 'auto') { Set-DnsClientServerAddress -InterfaceAlias $AdapterName -ResetServerAddresses }
+else { Set-DnsClientServerAddress -InterfaceAlias $AdapterName -ServerAddresses ($DnsServers -split '[,\s]+') }
+Get-DnsClientServerAddress -InterfaceAlias $AdapterName -AddressFamily IPv4 | Format-Table InterfaceAlias, ServerAddresses -AutoSize
+
+@@ l2_wlan_report
+title: Wi-Fi Problem Report
+cat: Network & Connectivity
+lvl: L2
+admin: yes
+icon: 📡
+desc: Builds and opens the Windows WLAN report with three days of connects, drops and reasons.
+use: Best evidence for "Wi-Fi keeps dropping". Look for the disconnect reason codes.
+tags: wifi, wlan report, disconnect, drops
+script:
+netsh wlan show wlanreport
+$r = "$env:ProgramData\Microsoft\Windows\WlanReport\wlan-report-latest.html"
+if (Test-Path $r) { Start-Process $r }
+
+@@ l2_hosts_file
+title: Show Hosts File Entries
+cat: Network & Connectivity
+lvl: L2
+icon: 📒
+desc: Lists active entries in the hosts file, which override DNS.
+use: Check when one site fails on a single PC. Unexpected entries can be malware.
+tags: hosts, dns, override, malware
+script:
+$l = Get-Content "$env:windir\System32\drivers\etc\hosts" | Where-Object { $_ -match '\S' -and $_ -notmatch '^\s*#' }
+if ($l) { $l } else { Write-Host 'No active entries. The hosts file is default.' }
+
+@@ l2_reset_proxy
+title: Remove System Proxy (WinHTTP)
+cat: Network & Connectivity
+lvl: L2
+risk: change
+admin: yes
+icon: 🧯
+desc: Sets the system proxy back to direct access.
+use: Fixes Windows Update or activation errors caused by an old proxy. Skip it if your company uses one.
+tags: proxy, winhttp, reset, update error
+script:
+netsh winhttp reset proxy
+
+@@ l2_vpn_list
+title: VPN Connections & Status
+cat: Network & Connectivity
+lvl: L2
+icon: 🛡️
+desc: Lists Windows VPN profiles with server, tunnel type and status.
+use: Confirm the server address and tunnel type before re-creating a profile. Third-party clients are not listed.
+tags: vpn, tunnel, remote access
+script:
+$v = @(Get-VpnConnection -ErrorAction SilentlyContinue) + @(Get-VpnConnection -AllUserConnection -ErrorAction SilentlyContinue)
+if ($v) { $v | Format-Table Name, ServerAddress, TunnelType, AuthenticationMethod, ConnectionStatus, SplitTunneling -AutoSize } else { Write-Host 'No built-in Windows VPN profiles.' }
+
+@@ l2_driver_problems
+title: Devices with Driver Problems
+cat: Printers & Devices
+lvl: L2
+icon: 🧰
+desc: Lists devices with a warning in Device Manager and their problem code.
+use: Code 28 means no driver, 43 means the device failed, 10 means it cannot start.
+tags: driver, device, code 43, code 28, unknown device
+script:
+$d = Get-PnpDevice -PresentOnly | Where-Object Status -ne 'OK'
+if ($d) { $d | Select-Object Status, Class, FriendlyName, Problem, InstanceId | Format-Table -Wrap } else { Write-Host 'All connected devices are working.' }
+
+@@ l2_driver_list
+title: Third-Party Driver List
+cat: Printers & Devices
+lvl: L2
+icon: 📇
+desc: Lists non-Microsoft drivers with version and date, newest first.
+use: Find a driver that changed just before crashes began, or an outdated graphics or network driver.
+tags: driver, version, pnputil, outdated
+script:
+Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DriverProviderName -and $_.DriverProviderName -ne 'Microsoft' } |
+    Sort-Object DriverDate -Descending | Select-Object DeviceName, DriverProviderName, DriverVersion, DriverDate -First 50 | Format-Table -AutoSize
+
+@@ l2_driver_backup
+title: Back Up All Drivers
+cat: Printers & Devices
+lvl: L2
+admin: yes
+icon: 💿
+desc: Exports every third-party driver into a folder.
+use: Do this before a reinstall, especially for older laptops whose drivers are hard to find.
+tags: driver, backup, export, reinstall
+param: Folder | Destination folder | C:\DriverBackup
+script:
+New-Item -ItemType Directory -Path $Folder -Force | Out-Null
+Export-WindowsDriver -Online -Destination $Folder | Measure-Object | ForEach-Object { Write-Host "Exported $($_.Count) driver package(s) to $Folder" }
+
+@@ l2_printer_ip
+title: Add a Printer by IP Address
+cat: Printers & Devices
+lvl: L2
+risk: change
+admin: yes
+icon: 🖨️
+desc: Creates a TCP/IP port and installs a printer with a driver that is already on this PC.
+use: Use when there is no print server. The driver name must match an entry in "Print Drivers Installed".
+tags: printer, tcp/ip, port, driver
+param: PrinterName | Name for the printer | Office Printer
+param: IpAddress | Printer IP address |
+param: DriverName | Installed driver name | Microsoft IPP Class Driver
+script:
+$port = "IP_$IpAddress"
+if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port -PrinterHostAddress $IpAddress }
+Add-Printer -Name $PrinterName -DriverName $DriverName -PortName $port
+Get-Printer -Name $PrinterName | Format-List Name, DriverName, PortName, PrinterStatus
+
+@@ l2_print_drivers
+title: Print Drivers Installed
+cat: Printers & Devices
+lvl: L2
+icon: 🗃️
+desc: Lists installed printer drivers with version and maker.
+use: Find the exact driver name, or a faulty driver that crashes the spooler.
+tags: printer driver, spooler, list
+script:
+Get-PrinterDriver | Format-Table Name, Manufacturer, MajorVersion, PrinterEnvironment -AutoSize
+
+@@ l2_remove_printer
+title: Remove a Printer
+cat: Printers & Devices
+lvl: L2
+risk: change
+icon: ➖
+desc: Deletes one printer from this PC. The driver stays installed.
+use: Remove a broken printer, then add it again.
+tags: printer, delete, remove
+param: PrinterName | Printer name |
+script:
+Remove-Printer -Name $PrinterName -Confirm:$false
+Write-Host "Removed '$PrinterName'."
+
+@@ l2_usb_history
+title: Connected USB Devices
+cat: Printers & Devices
+lvl: L2
+icon: 🔌
+desc: Lists USB devices that are connected right now with their status.
+use: Confirms whether Windows sees a device at all. If it is missing, try another port or cable.
+tags: usb, device, port
+script:
+Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'USB*' | Sort-Object Class | Format-Table Status, Class, FriendlyName -AutoSize
+
+@@ l2_monitors
+title: Monitor Models & Serials
+cat: Printers & Devices
+lvl: L2
+icon: 🖥️
+desc: Reads the maker, model and serial number from each connected monitor.
+use: Asset checks and docking station problems, without looking behind the screen.
+tags: monitor, serial, display, asset
+script:
+Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorID -ErrorAction SilentlyContinue | ForEach-Object {
+    $t = { param($a) if ($a) { -join ($a | Where-Object { $_ } | ForEach-Object { [char]$_ }) } }
+    [PSCustomObject]@{ Maker = & $t $_.ManufacturerName; Model = & $t $_.UserFriendlyName; Serial = & $t $_.SerialNumberID; Year = $_.YearOfManufacture }
+} | Format-Table -AutoSize
+
+@@ l2_ram_modules
+title: RAM Slots & Modules
+cat: System & Diagnostics
+lvl: L2
+icon: 🧮
+desc: Lists each memory module with slot, size, speed and part number, plus the board maximum.
+use: Check free slots and matching parts before ordering an upgrade.
+tags: ram, memory, slot, upgrade, dimm
+script:
+Get-CimInstance Win32_PhysicalMemory | Format-Table DeviceLocator, @{N='Size (GB)';E={$_.Capacity / 1GB}}, Speed, ConfiguredClockSpeed, Manufacturer, PartNumber -AutoSize
+Get-CimInstance Win32_PhysicalMemoryArray | ForEach-Object { Write-Host "Slots: $($_.MemoryDevices)   Maximum supported: $([math]::Round($_.MaxCapacityEx / 1MB)) GB" }
+
+@@ l2_memory_test
+title: Schedule Memory Test
+cat: System & Diagnostics
+lvl: L2
+admin: yes
+icon: 🧪
+desc: Opens Windows Memory Diagnostic, which tests RAM during the next restart.
+use: Use after random blue screens or freezes. Results appear in the System log as MemoryDiagnostics-Results.
+tags: ram, memory, mdsched, bsod
+script:
+Start-Process mdsched.exe
+
+@@ l2_crash_history
+title: App Crash & Hang History (7 days)
+cat: System & Diagnostics
+lvl: L2
+icon: 💥
+desc: Lists app crashes and hangs with the faulting app and module.
+use: The faulting module often names the cause, such as a graphics driver or add-in.
+tags: crash, hang, application error, faulting module
+script:
+$e = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error','Application Hang'; StartTime=(Get-Date).AddDays(-7)} -MaxEvents 30 -ErrorAction SilentlyContinue
+if ($e) { $e | Select-Object TimeCreated, @{N='Type';E={$_.ProviderName}}, @{N='App';E={$_.Properties[0].Value}}, @{N='Module';E={if ($_.Id -eq 1000) {$_.Properties[3].Value}}} | Format-Table -AutoSize } else { Write-Host 'No crashes or hangs in the last 7 days.' }
+
+@@ l2_bsod_events
+title: Blue Screen & Power Loss Events
+cat: System & Diagnostics
+lvl: L2
+icon: 🟦
+desc: Lists blue screens (BugCheck) and unexpected shutdowns from the last 30 days.
+use: BugCheck shows a stop code. Kernel-Power 41 alone usually means power loss or a held power button.
+tags: bsod, bugcheck, kernel-power, 41, unexpected shutdown
+script:
+$e = @(Get-WinEvent -FilterHashtable @{LogName='System'; Id=41,1001,6008; StartTime=(Get-Date).AddDays(-30)} -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne 1001 -or $_.ProviderName -match 'WER-SystemErrorReporting' })
+if ($e) { $e | Select-Object TimeCreated, Id, ProviderName, Message | Format-Table -Wrap } else { Write-Host 'No blue screens or unexpected shutdowns in 30 days.' }
+
+@@ l2_reliability
+title: Reliability Monitor
+cat: System & Diagnostics
+lvl: L2
+icon: 📆
+desc: Opens the timeline of crashes, installs and updates.
+use: Shows at a glance what was installed on the day problems began.
+tags: reliability, perfmon, timeline
+script:
+Start-Process perfmon.exe -ArgumentList '/rel'
+
+@@ l2_boot_time
+title: Slow Boot Analysis
+cat: Performance
+lvl: L2
+admin: yes
+icon: 🐌
+desc: Shows recent boot durations and the apps or services Windows blames for delays.
+use: Compare the boot times, then remove or delay the items listed as slow.
+tags: boot, slow, startup, performance
+script:
+$log = 'Microsoft-Windows-Diagnostics-Performance/Operational'
+$b = Get-WinEvent -FilterHashtable @{LogName=$log; Id=100} -MaxEvents 10 -ErrorAction SilentlyContinue
+if ($b) { $b | ForEach-Object { $x = [xml]$_.ToXml(); [PSCustomObject]@{ Boot = $_.TimeCreated; Seconds = [math]::Round(($x.Event.EventData.Data | Where-Object Name -eq 'BootTime').'#text' / 1000) } } | Format-Table -AutoSize } else { Write-Host 'No boot records found.' }
+Get-WinEvent -FilterHashtable @{LogName=$log; Id=101,102,103} -MaxEvents 10 -ErrorAction SilentlyContinue | Select-Object TimeCreated, Message | Format-Table -Wrap
+
+@@ l2_perf_sample
+title: Performance Sample (15 seconds)
+cat: Performance
+lvl: L2
+icon: 📊
+desc: Samples CPU, free RAM, disk queue and disk busy time and shows the averages.
+use: Disk busy near 100% points to a failing or slow drive. A CPU queue above twice the core count means overload.
+tags: counter, cpu, disk, queue, bottleneck
+script:
+$s = 1..5 | ForEach-Object {
+    $c = Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'"
+    $m = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory
+    $d = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filter "Name='_Total'"
+    $q = Get-CimInstance Win32_PerfFormattedData_PerfOS_System
+    [PSCustomObject]@{ CPU = $c.PercentProcessorTime; FreeMB = $m.AvailableMBytes; DiskBusy = [math]::Min(100, $d.PercentDiskTime); DiskQueue = $d.CurrentDiskQueueLength; CpuQueue = $q.ProcessorQueueLength }
+    Start-Sleep 2
+}
+foreach ($n in 'CPU','FreeMB','DiskBusy','DiskQueue','CpuQueue') { Write-Host ("{0,-10} average {1}" -f $n, [math]::Round(($s | Measure-Object $n -Average).Average, 1)) }
+
+@@ l2_power_plan
+title: Power Plans
+cat: Performance
+lvl: L2
+icon: ⚡
+desc: Lists power plans and marks the active one.
+use: A PC stuck on "Power saver" feels slow even when nothing is wrong.
+tags: power plan, powercfg, slow
+script:
+powercfg /list
+
+@@ l2_sleep_blockers
+title: What Keeps the PC Awake
+cat: Performance
+lvl: L2
+admin: yes
+icon: 🌙
+desc: Shows what is blocking sleep, what last woke the PC and which devices may wake it.
+use: Use for laptops that drain in the bag or PCs that wake at night.
+tags: sleep, wake, powercfg, battery
+script:
+powercfg /requests
+powercfg /lastwake
+Write-Host '--- Devices allowed to wake the PC ---'
+powercfg /devicequery wake_armed
+
+@@ l2_folder_sizes
+title: Largest Folders in a Path
+cat: Storage & Disks
+lvl: L2
+icon: 📁
+desc: Totals the size of each folder directly under a path and sorts by size.
+use: Work down from C:\Users to find what is filling the disk. Large paths take a while.
+tags: folder size, disk full, space
+param: Path | Folder to measure | C:\Users
+script:
+Get-ChildItem -LiteralPath $Path -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object {
+    $sum = (Get-ChildItem -LiteralPath $_.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+    [PSCustomObject]@{ 'Size (GB)' = [math]::Round($sum / 1GB, 2); Folder = $_.FullName }
+} | Sort-Object 'Size (GB)' -Descending | Select-Object -First 25 | Format-Table -AutoSize
+
+@@ l2_component_cleanup
+title: Clean Up Old Update Files (WinSxS)
+cat: Storage & Disks
+lvl: L2
+risk: change
+admin: yes
+icon: 🧼
+desc: Removes superseded Windows components with DISM. Can free several GB.
+use: Safe way to shrink WinSxS. Never delete that folder by hand. Takes 5 to 20 minutes.
+tags: winsxs, dism, cleanup, space
+script:
+DISM /Online /Cleanup-Image /AnalyzeComponentStore
+DISM /Online /Cleanup-Image /StartComponentCleanup
+
+@@ l2_smart_detail
+title: Disk Wear, Temperature & Errors
+cat: Storage & Disks
+lvl: L2
+admin: yes
+icon: 🌡️
+desc: Reads SSD wear, temperature, power-on hours and error counts from each drive.
+use: Back up and replace a drive with uncorrected errors or wear near 100%.
+tags: smart, wear, temperature, ssd, errors
+script:
+Get-PhysicalDisk | ForEach-Object {
+    $r = $_ | Get-StorageReliabilityCounter
+    [PSCustomObject]@{ Disk = $_.FriendlyName; Health = $_.HealthStatus; 'Wear %' = $r.Wear; 'Temp C' = $r.Temperature; Hours = $r.PowerOnHours; ReadErrors = $r.ReadErrorsUncorrected; WriteErrors = $r.WriteErrorsUncorrected }
+} | Format-Table -AutoSize
+
+@@ l2_chkdsk_fix
+title: Schedule Disk Repair (chkdsk /f)
+cat: Storage & Disks
+lvl: L2
+risk: danger
+admin: yes
+icon: 🩹
+desc: Schedules a file system repair for the next restart.
+use: Use after the read-only scan reports errors. Back up first; the PC is unusable while it runs.
+tags: chkdsk, repair, file system
+param: DriveLetter | Drive letter | C
+script:
+cmd /c "echo Y| chkdsk $($DriveLetter.Trim(':')): /f"
+
+@@ l2_robocopy
+title: Copy a Folder (robocopy)
+cat: Storage & Disks
+lvl: L2
+risk: change
+icon: 📤
+desc: Copies a folder with all subfolders, retries and restart support. Deletes nothing at the target.
+use: Best for user data moves to a new PC or USB drive. Exit codes 0 to 7 mean success.
+tags: robocopy, copy, backup, migrate
+param: Source | Copy from |
+param: Destination | Copy to |
+script:
+robocopy $Source $Destination /E /Z /R:2 /W:3 /XJ /MT:8 /NP /NDL
+if ($LASTEXITCODE -lt 8) { Write-Host 'Copy finished successfully.'; exit 0 }
+
+@@ l2_bitlocker_status
+title: BitLocker Status
+cat: Security & Defender
+lvl: L2
+admin: yes
+icon: 🔐
+desc: Shows encryption state, percentage and protector types for each drive.
+use: Check before BIOS updates or board repairs, because those can trigger the recovery screen.
+tags: bitlocker, encryption, tpm
+script:
+manage-bde -status
+
+@@ l2_bitlocker_key
+title: Show BitLocker Recovery Key
+cat: Security & Defender
+lvl: L2
+admin: yes
+icon: 🗝️
+desc: Displays the 48-digit recovery password for a drive.
+use: Save it before BIOS or hardware work. Treat it like a password and clear the console afterwards.
+tags: bitlocker, recovery key, password
+param: DriveLetter | Drive letter | C
+script:
+manage-bde -protectors -get "$($DriveLetter.Trim(':'))`:" -Type RecoveryPassword
+
+@@ l2_bitlocker_suspend
+title: Suspend BitLocker for One Restart
+cat: Security & Defender
+lvl: L2
+risk: danger
+admin: yes
+icon: ⏸️
+desc: Pauses BitLocker protection until the next restart, then turns it back on.
+use: Run just before a BIOS or firmware update to avoid the recovery key prompt.
+tags: bitlocker, suspend, bios, firmware
+param: DriveLetter | Drive letter | C
+script:
+Suspend-BitLocker -MountPoint "$($DriveLetter.Trim(':'))`:" -RebootCount 1 | Format-List MountPoint, ProtectionStatus
+
+@@ l2_defender_status
+title: Defender Health Status
+cat: Security & Defender
+lvl: L2
+icon: 🛡️
+desc: Shows real-time protection, tamper protection, signature age and last scan times.
+use: Confirm protection is on. "Passive" mode means another antivirus is in charge.
+tags: defender, antivirus, signature, real-time
+script:
+Get-MpComputerStatus | Format-List AMRunningMode, AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected, AntivirusSignatureAge, AntivirusSignatureLastUpdated, QuickScanEndTime, FullScanEndTime
+
+@@ l2_threat_history
+title: Defender Threat History
+cat: Security & Defender
+lvl: L2
+admin: yes
+icon: ☣️
+desc: Lists threats Defender has detected, with severity and the files involved.
+use: Use when a user reports a virus pop-up, to see whether anything real was found.
+tags: malware, threat, detection, quarantine
+script:
+$t = Get-MpThreat -ErrorAction SilentlyContinue
+if ($t) { $t | Format-Table ThreatName, SeverityID, IsActive, DidThreatExecute, Resources -Wrap } else { Write-Host 'No threats have been recorded.' }
+
+@@ l2_av_products
+title: Installed Antivirus Products
+cat: Security & Defender
+lvl: L2
+icon: 🧫
+desc: Lists antivirus products registered with Windows Security (desktop Windows only).
+use: Two active products slow a PC down and can block each other.
+tags: antivirus, security center, conflict
+script:
+Get-CimInstance -Namespace root\SecurityCenter2 -ClassName AntiVirusProduct | Format-Table displayName, productState, pathToSignedProductExe -AutoSize
+
+@@ l2_secureboot_tpm
+title: Secure Boot & TPM Check
+cat: Security & Defender
+lvl: L2
+admin: yes
+icon: 🔏
+desc: Shows Secure Boot state, TPM presence and TPM version.
+use: Windows 11 needs both Secure Boot support and TPM 2.0.
+tags: tpm, secure boot, windows 11, upgrade
+script:
+try { Write-Host "Secure Boot enabled: $(Confirm-SecureBootUEFI)" } catch { Write-Host 'Secure Boot: not supported (legacy BIOS mode).' }
+Get-Tpm | Format-List TpmPresent, TpmReady, TpmEnabled
+Get-CimInstance -Namespace root\cimv2\Security\MicrosoftTpm -ClassName Win32_Tpm | Format-List SpecVersion, ManufacturerVersion
+
+@@ l2_failed_logons
+title: Failed Sign-ins (24 hours)
+cat: Security & Defender
+lvl: L2
+admin: yes
+icon: 🚫
+desc: Lists failed sign-ins with user name, source address and logon type.
+use: Find the device behind a lockout, or password guessing. Type 3 is network, 10 is RDP.
+tags: 4625, failed logon, lockout, brute force
+script:
+$e = Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4625; StartTime=(Get-Date).AddDays(-1)} -MaxEvents 100 -ErrorAction SilentlyContinue
+if ($e) { $e | Select-Object TimeCreated, @{N='User';E={$_.Properties[5].Value}}, @{N='Type';E={$_.Properties[10].Value}}, @{N='Workstation';E={$_.Properties[13].Value}}, @{N='Source IP';E={$_.Properties[19].Value}} | Format-Table -AutoSize } else { Write-Host 'No failed sign-ins in the last 24 hours.' }
+
+@@ l2_profiles
+title: User Profiles & Last Use
+cat: Users & Accounts
+lvl: L2
+admin: yes
+icon: 🗄️
+desc: Lists user profiles on this PC with path, last use and whether they are loaded.
+use: Find old profiles that waste space, or a temporary profile (path ending in TEMP).
+tags: profile, user, temp profile, old
+script:
+Get-CimInstance Win32_UserProfile | Where-Object { -not $_.Special } | Sort-Object LastUseTime -Descending | Format-Table LocalPath, LastUseTime, Loaded, SID -AutoSize
+
+@@ l2_local_password
+title: Reset a Local User Password
+cat: Users & Accounts
+lvl: L2
+risk: danger
+admin: yes
+mode: terminal
+icon: 🔑
+desc: Sets a new password on a local account. You type it in a separate window, hidden.
+use: Local accounts only. The user loses access to files encrypted with EFS and passwords saved in Windows.
+tags: password, reset, local account
+param: UserName | Local user name |
+script:
+Get-LocalUser -Name $UserName -ErrorAction Stop | Out-Null
+$pw = Read-Host "New password for $UserName" -AsSecureString
+Set-LocalUser -Name $UserName -Password $pw
+if ($?) { Write-Host 'Password changed.' }
+
+@@ l2_add_local_admin
+title: Add User to Local Administrators
+cat: Users & Accounts
+lvl: L2
+risk: danger
+admin: yes
+icon: ⬆️
+desc: Gives a user full administrator rights on this PC.
+use: Only with approval. Use the form DOMAIN\user, or just the name for a local account.
+tags: administrator, admin rights, local group
+param: UserName | User (DOMAIN\user) |
+script:
+Add-LocalGroupMember -SID S-1-5-32-544 -Member $UserName
+if ($?) { Write-Host "$UserName is now a local administrator." }
+
+@@ l2_remove_local_admin
+title: Remove User from Local Administrators
+cat: Users & Accounts
+lvl: L2
+risk: danger
+admin: yes
+icon: ⬇️
+desc: Takes administrator rights away from a user on this PC.
+use: Make sure another working administrator account exists first.
+tags: administrator, remove, admin rights
+param: UserName | User (DOMAIN\user) |
+script:
+Remove-LocalGroupMember -SID S-1-5-32-544 -Member $UserName -Confirm:$false
+if ($?) { Write-Host "$UserName was removed from local administrators." }
+
+@@ l2_dsregcmd
+title: Entra ID / Domain Join Status
+cat: Users & Accounts
+lvl: L2
+icon: 🪪
+desc: Shows whether the PC is Entra joined, domain joined or registered, and the sign-in token state.
+use: For Microsoft 365 single sign-on problems, check that AzureAdPrt is YES.
+tags: dsregcmd, entra, azure ad, prt, sso, join
+script:
+dsregcmd /status
+
+@@ l2_trust_test
+title: Test Domain Trust
+cat: Active Directory
+lvl: L2
+admin: yes
+icon: 🤝
+desc: Checks the secure channel between this PC and the domain.
+use: Use for "The trust relationship between this workstation and the primary domain failed".
+tags: trust relationship, secure channel, domain
+script:
+if (-not (Get-CimInstance Win32_ComputerSystem).PartOfDomain) { Write-Host 'This PC is not joined to a domain.'; return }
+if (Test-ComputerSecureChannel) { Write-Host 'Domain trust is healthy.' } else { Write-Host 'Domain trust is BROKEN. Use "Repair Domain Trust".' }
+
+@@ l2_trust_repair
+title: Repair Domain Trust
+cat: Active Directory
+lvl: L2
+risk: change
+admin: yes
+mode: terminal
+icon: 🔧
+desc: Repairs the broken domain trust without leaving and rejoining the domain.
+use: Needs a domain account with rights to reset the computer account, and network access to a domain controller.
+tags: trust relationship, repair, secure channel
+script:
+if (-not (Get-CimInstance Win32_ComputerSystem).PartOfDomain) { Write-Host 'This PC is not joined to a domain.'; return }
+if (Test-ComputerSecureChannel -Repair -Credential (Get-Credential -Message 'Domain account with rights to reset this computer')) { Write-Host 'Repaired. Restart the PC.' } else { Write-Host 'The repair failed.' }
+
+@@ l2_gp_html
+title: Group Policy HTML Report
+cat: Active Directory
+lvl: L2
+admin: yes
+icon: 📰
+desc: Builds a full report of applied and denied policies and opens it in the browser.
+use: Shows which policy sets a value and why a policy was filtered out.
+tags: gpresult, gpo, policy, report
+script:
+$f = "$env:TEMP\gpreport_$(Get-Date -Format yyyyMMdd_HHmmss).html"
+gpresult /h $f /f
+if (Test-Path $f) { Start-Process $f; Write-Host "Saved to $f" }
+
+@@ l2_ad_lockout_status
+title: AD User Status (locked, expiry, last logon)
+cat: Active Directory
+lvl: L2
+needs: ActiveDirectory
+icon: 🔍
+desc: Shows lock state, password age, bad password count and last sign-in for a domain user.
+use: First check for "I can't sign in". Tells you whether to unlock, reset or enable.
+tags: ad, locked, password expired, user
+param: UserName | User name |
+script:
+Get-ADUser $UserName -Properties LockedOut, PasswordExpired, PasswordLastSet, LastLogonDate, BadLogonCount, AccountExpirationDate, 'msDS-UserPasswordExpiryTimeComputed' |
+    Format-List Name, Enabled, LockedOut, PasswordExpired, PasswordLastSet, @{N='PasswordExpires';E={$t = $_.'msDS-UserPasswordExpiryTimeComputed'; if ($t -and $t -ne [long]::MaxValue) {[datetime]::FromFileTime($t)} else {'Never'}}}, LastLogonDate, BadLogonCount, AccountExpirationDate
+
+@@ l2_ad_unlock
+title: Unlock AD Account
+cat: Active Directory
+lvl: L2
+risk: change
+needs: ActiveDirectory
+icon: 🔓
+desc: Unlocks a locked domain user account.
+use: If it locks again soon, an old password is saved on a phone, mapped drive or service.
+tags: ad, unlock, locked out
+param: UserName | User name |
+script:
+Unlock-ADAccount -Identity $UserName
+Write-Host "Locked now: $((Get-ADUser $UserName -Properties LockedOut).LockedOut)"
+
+@@ l2_ad_reset_password
+title: Reset AD Password
+cat: Active Directory
+lvl: L2
+risk: danger
+needs: ActiveDirectory
+mode: terminal
+icon: 🔑
+desc: Sets a temporary password, unlocks the account and makes the user change it at next sign-in.
+use: Verify the caller's identity first. The password is typed hidden in a separate window.
+tags: ad, password reset, change at logon
+param: UserName | User name |
+script:
+Get-ADUser $UserName -ErrorAction Stop | Format-List Name, UserPrincipalName, Enabled
+$pw = Read-Host 'Temporary password' -AsSecureString
+Set-ADAccountPassword $UserName -Reset -NewPassword $pw -ErrorAction Stop
+Set-ADUser $UserName -ChangePasswordAtLogon $true
+Unlock-ADAccount $UserName
+Write-Host 'Password reset. The user must change it at next sign-in.'
+
+@@ l2_ad_groups
+title: AD Group Membership of a User
+cat: Active Directory
+lvl: L2
+needs: ActiveDirectory
+icon: 👪
+desc: Lists every group a domain user belongs to directly.
+use: Compare with a colleague who has access to find the missing group.
+tags: ad, groups, membership, access
+param: UserName | User name |
+script:
+Get-ADPrincipalGroupMembership $UserName | Sort-Object Name | Format-Table Name, GroupScope, GroupCategory -AutoSize
+
+@@ l2_ad_add_group
+title: Add User to AD Group
+cat: Active Directory
+lvl: L2
+risk: change
+needs: ActiveDirectory
+icon: ➕
+desc: Adds a domain user to a security or distribution group.
+use: Follow your approval process. The user must sign out and in for it to take effect.
+tags: ad, group, add, access
+param: UserName | User name |
+param: GroupName | Group name |
+script:
+Add-ADGroupMember -Identity $GroupName -Members $UserName
+if ($?) { Write-Host "$UserName added to $GroupName." }
+
+@@ l2_wu_reset
+title: Reset Windows Update
+cat: Updates & Patching
+lvl: L2
+risk: change
+admin: yes
+icon: 🧨
+desc: Stops the update services, renames the download caches so they rebuild, and starts the services again.
+use: Fixes updates stuck at a percentage or failing with 0x8024 errors. Old caches are kept with a .bak name.
+tags: windows update, softwaredistribution, catroot2, stuck, 0x8024
+script:
+$svc = 'wuauserv', 'bits', 'cryptsvc', 'msiserver'
+Stop-Service $svc -Force -ErrorAction SilentlyContinue
+$stamp = Get-Date -Format yyyyMMddHHmmss
+Rename-Item "$env:windir\SoftwareDistribution" "SoftwareDistribution.$stamp.bak"
+Rename-Item "$env:windir\System32\catroot2" "catroot2.$stamp.bak"
+Start-Service 'cryptsvc', 'bits', 'wuauserv'
+Get-Service $svc | Format-Table Name, Status -AutoSize
+Write-Host 'Done. Check for updates again. Delete the .bak folders once updates work.'
+
+@@ l2_wu_errors
+title: Windows Update Failures
+cat: Updates & Patching
+lvl: L2
+icon: 🧾
+desc: Lists recent update results with the error code of each failure.
+use: Search the KB number together with the error code to find the known fix.
+tags: windows update, error code, failed, history
+script:
+$s = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher()
+$n = $s.GetTotalHistoryCount()
+if ($n -gt 0) { $s.QueryHistory(0, [math]::Min($n, 40)) | Where-Object Title | Select-Object Date, @{N='Result';E={@('Not started','In progress','Succeeded','With errors','Failed','Aborted')[$_.ResultCode]}}, @{N='Code';E={if ($_.HResult) {'0x{0:X8}' -f $_.HResult}}}, Title | Format-Table -Wrap } else { Write-Host 'The update history is empty.' }
+
+@@ l2_wu_install
+title: Install All Windows Updates
+cat: Updates & Patching
+lvl: L2
+risk: danger
+admin: yes
+icon: 📥
+desc: Downloads and installs every waiting Windows update. It does not restart the PC.
+use: Use for new PC setup or patching. May take an hour; restart afterwards if it says so.
+tags: windows update, install, patch
+script:
+$session = New-Object -ComObject Microsoft.Update.Session
+Write-Host 'Searching...'
+$found = $session.CreateUpdateSearcher().Search('IsInstalled=0 and IsHidden=0 and Type=''Software''').Updates
+$list = New-Object -ComObject Microsoft.Update.UpdateColl
+foreach ($u in $found) { if (-not $u.InstallationBehavior.CanRequestUserInput) { if (-not $u.EulaAccepted) { $u.AcceptEula() }; [void]$list.Add($u); Write-Host " - $($u.Title)" } }
+if ($list.Count -eq 0) { Write-Host 'No updates are waiting.'; return }
+Write-Host 'Downloading...'
+$d = $session.CreateUpdateDownloader(); $d.Updates = $list; [void]$d.Download()
+Write-Host 'Installing...'
+$i = $session.CreateUpdateInstaller(); $i.Updates = $list; $r = $i.Install()
+Write-Host "Result code: $($r.ResultCode) (2 = success, 3 = some errors)   Restart needed: $($r.RebootRequired)"
+
+@@ l2_wu_uninstall
+title: Uninstall a Windows Update
+cat: Updates & Patching
+lvl: L2
+risk: danger
+admin: yes
+icon: ⏪
+desc: Starts removal of one update by its KB number. Windows shows its own confirmation.
+use: Use when a specific update caused the fault. Some servicing updates cannot be removed.
+tags: kb, uninstall, rollback, wusa
+param: KbNumber | KB number (digits only) |
+script:
+Start-Process wusa.exe -ArgumentList "/uninstall /kb:$($KbNumber -replace '\D') /norestart"
+
+@@ l2_app_upgrade_all
+title: Update All Apps (winget)
+cat: Updates & Patching
+lvl: L2
+risk: change
+admin: yes
+icon: 🆙
+desc: Silently updates every installed app that winget knows. Open apps may close.
+use: Good routine maintenance. Ask the user to save their work first.
+tags: winget, upgrade, update all, apps
+script:
+if (Get-Command winget -ErrorAction SilentlyContinue) { winget upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity } else { Write-Host 'winget is not available on this PC.' }
+
+@@ l2_remote_info
+title: Remote PC: Basic Info
+cat: Remote Support
+lvl: L2
+icon: 🛰️
+desc: Reads model, serial, signed-in user, Windows version, uptime and free space from another PC.
+use: Look at a PC without disturbing the user. Needs admin rights there and WinRM enabled.
+tags: remote, inventory, cim, winrm
+param: ComputerName | Computer name |
+script:
+$s = New-CimSession -ComputerName $ComputerName -ErrorAction Stop
+$c = Get-CimInstance Win32_ComputerSystem -CimSession $s; $o = Get-CimInstance Win32_OperatingSystem -CimSession $s
+$b = Get-CimInstance Win32_BIOS -CimSession $s; $d = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -CimSession $s
+[PSCustomObject]@{ Computer = $c.Name; Model = $c.Model; Serial = $b.SerialNumber; User = $c.UserName; Windows = "$($o.Caption) $($o.BuildNumber)"; LastBoot = $o.LastBootUpTime; 'C: free (GB)' = [math]::Round($d.FreeSpace / 1GB) } | Format-List
+Remove-CimSession $s
+
+@@ l2_remote_users
+title: Remote PC: Who Is Signed In
+cat: Remote Support
+lvl: L2
+icon: 👁️
+desc: Lists sessions on another computer with state and idle time.
+use: Check before restarting someone's PC or server.
+tags: quser, sessions, remote
+param: ComputerName | Computer name |
+script:
+quser /server:$ComputerName
+
+@@ l2_remote_restart
+title: Remote PC: Restart
+cat: Remote Support
+lvl: L2
+risk: danger
+icon: 🔌
+desc: Warns the user, then restarts another computer after 60 seconds.
+use: Check who is signed in first. Cancel with: shutdown /a /m \\computer
+tags: remote, restart, reboot, shutdown
+param: ComputerName | Computer name |
+script:
+shutdown.exe /r /t 60 /m "\\$ComputerName" /c "IT Support: this PC will restart in 60 seconds. Please save your work."
+if ($LASTEXITCODE -eq 0) { Write-Host "Restart sent to $ComputerName." }
+
+@@ l2_remote_shell
+title: Remote PowerShell Session
+cat: Remote Support
+lvl: L2
+mode: terminal
+icon: 💻
+desc: Opens an interactive PowerShell session on another computer.
+use: Fix things in the background while the user keeps working. Type exit to leave. Needs WinRM.
+tags: enter-pssession, remote, powershell, winrm
+param: ComputerName | Computer name |
+script:
+Enter-PSSession -ComputerName $ComputerName
+
+@@ l2_restore_point
+title: Create a Restore Point
+cat: Repair & Maintenance
+lvl: L2
+risk: change
+admin: yes
+icon: 📌
+desc: Creates a System Restore point. Windows allows one per 24 hours by default.
+use: Do this before registry edits, driver changes or risky repairs.
+tags: restore point, system restore, rollback
+script:
+Checkpoint-Computer -Description "Zen Command $(Get-Date -Format 'yyyy-MM-dd HH:mm')" -RestorePointType MODIFY_SETTINGS
+Get-ComputerRestorePoint | Select-Object -Last 5 SequenceNumber, Description, @{N='Created';E={$_.ConvertToDateTime($_.CreationTime)}} | Format-Table -AutoSize
+
+@@ l2_search_rebuild
+title: Rebuild Windows Search Index
+cat: Repair & Maintenance
+lvl: L2
+risk: change
+admin: yes
+icon: 🔎
+desc: Tells Windows Search to delete and rebuild its index.
+use: Fixes missing results in Start or Outlook. Search is incomplete until it finishes, often some hours.
+tags: search, index, outlook search, start menu
+script:
+Stop-Service WSearch -Force
+Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Search' -Name SetupCompletedSuccessfully -Value 0 -Type DWord
+Start-Service WSearch
+Write-Host 'Index rebuild started in the background.'
+
+@@ l2_startmenu_repair
+title: Re-register Built-in Windows Apps
+cat: Repair & Maintenance
+lvl: L2
+risk: change
+icon: 🪟
+desc: Re-registers Start, Search and other built-in apps for the current user.
+use: Use when Start, Calculator or Photos will not open and sfc / DISM did not help. Some red errors are normal.
+tags: start menu, appx, calculator, photos, register
+script:
+Get-AppxPackage | Where-Object { $_.InstallLocation } | ForEach-Object {
+    $m = Join-Path $_.InstallLocation 'AppxManifest.xml'
+    if (Test-Path -LiteralPath $m) { Add-AppxPackage -DisableDevelopmentMode -Register $m -ErrorAction SilentlyContinue }
+}
+Write-Host 'Built-in apps re-registered. Sign out and in again.'
+
+@@ l2_service_restart
+title: Restart a Service
+cat: Repair & Maintenance
+lvl: L2
+risk: change
+admin: yes
+icon: 🔃
+desc: Restarts one Windows service and shows its status.
+use: Use the short service name, for example Spooler. Services that depend on it restart too.
+tags: service, restart, stopped
+param: ServiceName | Service name | Spooler
+script:
+Restart-Service -Name $ServiceName -Force
+Get-Service -Name $ServiceName | Format-Table Name, DisplayName, Status, StartType -AutoSize
+
+@@ l2_stopped_auto
+title: Automatic Services That Are Stopped
+cat: System & Diagnostics
+lvl: L2
+icon: 🚦
+desc: Lists services set to start automatically that are not running, with their exit code.
+use: Finds the failed service behind an app that will not work. Exit code 0 is usually normal.
+tags: service, stopped, automatic, failed
+script:
+Get-CimInstance Win32_Service -Filter "StartMode='Auto' AND State<>'Running'" | Format-Table Name, DisplayName, State, ExitCode -AutoSize
+
+@@ l2_event_search
+title: Search Event Logs by Text
+cat: System & Diagnostics
+lvl: L2
+icon: 🧐
+desc: Finds System and Application events whose message contains your text.
+use: Search for an app name, driver or error code from the user's screenshot.
+tags: event log, search, find, error
+param: Text | Text to find | disk
+param: Hours | Hours to look back | 48
+script:
+$e = Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=(Get-Date).AddHours(-[int]$Hours)} -ErrorAction SilentlyContinue | Where-Object { $_.Message -like "*$Text*" } | Select-Object -First 25
+if ($e) { $e | Format-Table TimeCreated, LevelDisplayName, ProviderName, Id, Message -Wrap } else { Write-Host 'No matching events.' }
+
+@@ l2_ost_files
+title: Outlook Data Files (OST / PST) Size
+cat: Microsoft 365 & Office
+lvl: L2
+icon: 📬
+desc: Finds the user's Outlook data files with size and last change.
+use: Files near 50 GB make Outlook slow or read-only. An OST can be rebuilt; a PST cannot.
+tags: outlook, ost, pst, size, slow
+script:
+Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Outlook", "$env:USERPROFILE\Documents\Outlook Files" -Include *.ost, *.pst -Recurse -ErrorAction SilentlyContinue |
+    Format-Table @{N='Size (GB)';E={[math]::Round($_.Length / 1GB, 2)}}, LastWriteTime, FullName -AutoSize
+
+@@ l2_tool_gpedit
+title: Local Group Policy (gpedit.msc)
+cat: Windows Tools & Settings
+lvl: L2
+admin: yes
+icon: 📜
+desc: Opens the local policy editor. Not included in Windows Home.
+use: Check or change a policy on one PC. Domain policies override it.
+tags: gpedit, policy, local
+script:
+Start-Process gpedit.msc
+
+@@ l2_tool_tasksched
+title: Task Scheduler
+cat: Windows Tools & Settings
+lvl: L2
+icon: 🗓️
+desc: Opens Task Scheduler.
+use: Check why a scheduled script or backup did not run. Look at "Last Run Result".
+tags: task scheduler, taskschd, schedule
+script:
+Start-Process taskschd.msc
+
+@@ l2_tool_lusrmgr
+title: Local Users and Groups (lusrmgr.msc)
+cat: Windows Tools & Settings
+lvl: L2
+admin: yes
+icon: 👥
+desc: Opens the local account and group manager. Not included in Windows Home.
+use: Manage local accounts, group membership and password options.
+tags: lusrmgr, local users, groups
+script:
+Start-Process lusrmgr.msc
+
+@@ l2_tool_certmgr
+title: User Certificates (certmgr.msc)
+cat: Windows Tools & Settings
+lvl: L2
+icon: 📜
+desc: Opens the current user's certificate store.
+use: Check expired or missing certificates for VPN, Wi-Fi or signed email.
+tags: certificate, certmgr, vpn
+script:
+Start-Process certmgr.msc
+
+@@ l2_tool_msconfig
+title: System Configuration (msconfig)
+cat: Windows Tools & Settings
+lvl: L2
+admin: yes
+icon: 🎛️
+desc: Opens boot options and service selection.
+use: Use for a clean boot or safe mode. Remember to turn safe mode off again.
+tags: msconfig, safe mode, clean boot
+script:
+Start-Process msconfig.exe
+
+@@ l2_tool_rstrui
+title: System Restore (rstrui)
+cat: Windows Tools & Settings
+lvl: L2
+admin: yes
+icon: ⏮️
+desc: Opens the System Restore wizard to go back to an earlier restore point.
+use: Undo a bad driver or program install. Documents are not affected.
+tags: system restore, rstrui, rollback
+script:
+Start-Process rstrui.exe
+
+@@ l2_tool_features
+title: Windows Features
+cat: Windows Tools & Settings
+lvl: L2
+admin: yes
+icon: 🧱
+desc: Opens the dialog that turns Windows components on or off.
+use: Enable .NET 3.5, Hyper-V, Telnet Client or SMB 1.0 (avoid SMB 1.0 where possible).
+tags: optional features, .net 3.5, hyper-v
+script:
+Start-Process OptionalFeatures.exe

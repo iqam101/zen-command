@@ -1,0 +1,898 @@
+# ZEN COMMAND CATALOG - CORE COMMANDS (from v2.0)
+# Format is documented in Catalog/README.md
+
+@@ win_dxdiag
+title: DirectX Diagnostic (dxdiag)
+cat: Windows Tools & Settings
+lvl: L1
+risk: safe
+icon: 🎮
+desc: Launch DirectX hardware, video, audio, and display driver diagnostic tool.
+use: Use for display, game or video problems, and to see the graphics driver version.
+tags: dxdiag, directx, gpu, display, graphics, sound, driver
+script:
+Start-Process dxdiag.exe
+
+@@ win_ipconfig_all
+title: IPConfig Detailed (/all)
+cat: Windows Tools & Settings
+lvl: L1
+risk: safe
+icon: 🌐
+desc: Query detailed IP, DHCP lease, DNS servers, Subnet mask, and MAC addresses.
+use: First step for any network ticket. An address starting with 169.254 means DHCP failed.
+tags: ipconfig, ip, mac, dhcp, dns, network, adapter
+script:
+ipconfig /all
+
+@@ win_ncpa
+title: Network Connections (ncpa.cpl)
+cat: Windows Tools & Settings
+lvl: L1
+risk: safe
+icon: 🔌
+desc: Open Windows Network Adapter Connections Control Panel.
+use: Enable, disable or configure network adapters.
+tags: ncpa, network, adapters, ethernet, wifi, ipv4
+script:
+Start-Process ncpa.cpl
+
+@@ win_devmgmt
+title: Device Manager (devmgmt.msc)
+cat: Windows Tools & Settings
+lvl: L2
+risk: safe
+icon: 💻
+desc: Inspect hardware drivers, USB controllers, and missing hardware devices.
+use: Look for yellow warning signs, then update or roll back that driver.
+tags: device manager, drivers, hardware, devmgmt, pci, usb
+script:
+Start-Process devmgmt.msc
+
+@@ win_diskmgmt
+title: Disk Management (diskmgmt.msc)
+cat: Windows Tools & Settings
+lvl: L2
+risk: safe
+admin: yes
+icon: 💾
+desc: Launch partition manager, volume shrink/extend, and drive letter assigner.
+use: Give a new or missing drive a letter, or resize a partition. Back up before resizing.
+tags: diskmgmt, partition, format, volume, drive letter, vhd
+script:
+Start-Process diskmgmt.msc
+
+@@ win_msinfo32
+title: System Info GUI (msinfo32)
+cat: Windows Tools & Settings
+lvl: L1
+risk: safe
+icon: ℹ️
+desc: Full Windows System Information hardware and driver tree.
+use: Full hardware and driver details for escalations. Use File > Save to attach them.
+tags: msinfo32, systeminfo, bios, motherboard, secure boot
+script:
+Start-Process msinfo32.exe
+
+@@ win_services
+title: Services Manager (services.msc)
+cat: Windows Tools & Settings
+lvl: L2
+risk: safe
+icon: ⚙️
+desc: Manage background services, startup types, and restart services.
+use: Check whether the service behind a failing app is running.
+tags: services, daemon, background, start, stop, spooler
+script:
+Start-Process services.msc
+
+@@ win_eventvwr
+title: Event Viewer (eventvwr.msc)
+cat: Windows Tools & Settings
+lvl: L2
+risk: safe
+icon: 📋
+desc: Open Windows Event Viewer logs for System, Security, and Application.
+use: Read detailed errors around the time a problem happened.
+tags: eventvwr, event viewer, logs, crashes, errors, audit
+script:
+Start-Process eventvwr.msc
+
+@@ win_taskmgr
+title: Task Manager (taskmgr)
+cat: Windows Tools & Settings
+lvl: L1
+risk: safe
+icon: 📊
+desc: Launch Windows Task Manager for performance, CPU, RAM, and startup apps.
+use: See what is using CPU, memory or disk, and manage startup apps.
+tags: taskmgr, task manager, processes, cpu, ram, performance
+script:
+Start-Process taskmgr.exe
+
+@@ win_resmon
+title: Resource Monitor (resmon)
+cat: Windows Tools & Settings
+lvl: L2
+risk: safe
+icon: 📈
+desc: Deep real-time per-PID CPU, Disk I/O, Network, and Memory inspector.
+use: Find which process is using the disk or network, or locking a file.
+tags: resmon, disk io, network speed, handles, resource monitor
+script:
+Start-Process resmon.exe
+
+@@ win_compmgmt
+title: Computer Management (compmgmt.msc)
+cat: Windows Tools & Settings
+lvl: L2
+risk: safe
+admin: yes
+icon: 🖥️
+desc: All-in-one console: Task Scheduler, Local Users, Shared Folders, Performance.
+use: One window for disks, users, shares, services and logs.
+tags: compmgmt, computer management, local users, shares
+script:
+Start-Process compmgmt.msc
+
+@@ win_sysdm
+title: System Properties (sysdm.cpl)
+cat: Windows Tools & Settings
+lvl: L2
+risk: safe
+icon: 🏷️
+desc: Computer Name, Domain join, Remote Desktop, and Environment Variables.
+use: Rename the PC, join a domain, or edit environment variables.
+tags: sysdm, environment variables, path, domain, computer name
+script:
+Start-Process sysdm.cpl
+
+@@ win_firewall_cpl
+title: Windows Firewall (firewall.cpl)
+cat: Windows Tools & Settings
+lvl: L2
+risk: safe
+icon: 🛡️
+desc: Windows Defender Firewall configuration and port rules applet.
+use: Check whether the firewall is on for the current network.
+tags: firewall, ports, defender, inbound, outbound
+script:
+Start-Process firewall.cpl
+
+@@ win_appwiz
+title: Programs & Features (appwiz.cpl)
+cat: Windows Tools & Settings
+lvl: L1
+risk: safe
+icon: 📦
+desc: Classic Control Panel uninstaller and Windows Features enabler.
+use: Uninstall or repair a program.
+tags: appwiz, uninstall, programs, features, control panel
+script:
+Start-Process appwiz.cpl
+
+@@ win_regedit
+title: Registry Editor (regedit)
+cat: Windows Tools & Settings
+lvl: L3
+risk: safe
+admin: yes
+icon: 🗝️
+desc: Open Windows Registry Editor (HKLM / HKCU).
+use: Export the key first (File > Export). Wrong edits can stop Windows from starting.
+tags: regedit, registry, reg, hklm, hkcu, keys
+script:
+Start-Process regedit.exe
+
+@@ win_settings_update
+title: Settings: Windows Update
+cat: Windows Tools & Settings
+lvl: L1
+risk: safe
+icon: 🔄
+desc: Direct shortcut to Windows Update and patch checking page.
+use: Check for, pause or review Windows updates.
+tags: update, patch, settings, windows update
+script:
+Start-Process 'ms-settings:windowsupdate'
+
+@@ win_settings_net
+title: Settings: Network & Internet
+cat: Windows Tools & Settings
+lvl: L1
+risk: safe
+icon: 🌐
+desc: Modern Windows Network, Wi-Fi, Ethernet, and Proxy settings.
+use: Wi-Fi, VPN, proxy and airplane mode in one place.
+tags: network, settings, wifi, proxy, ethernet, dns
+script:
+Start-Process 'ms-settings:network'
+
+@@ sys_reboot_uptime
+title: Last Reboot Time & Uptime
+cat: System & Diagnostics
+lvl: L1
+risk: safe
+icon: ⏱️
+desc: Exact system boot time, elapsed uptime, and recent reboot event log records.
+use: Check whether the PC was really restarted, and who or what restarted it.
+tags: reboot, uptime, boot, restart, shutdown, events
+script:
+Write-Host '=== SYSTEM UPTIME & REBOOT AUDIT ===' -ForegroundColor Cyan
+$os = Get-CimInstance Win32_OperatingSystem
+$uptime = (Get-Date) - $os.LastBootUpTime
+[PSCustomObject]@{
+    LastBootTime = $os.LastBootUpTime
+    TotalUptime = '{0} days, {1} hours, {2} minutes' -f $uptime.Days, $uptime.Hours, $uptime.Minutes
+    SystemDrive = $os.SystemDrive
+    TotalMemoryGB = [math]::Round($os.TotalVisibleMemorySize / 1MB, 2)
+    FreeMemoryGB = [math]::Round($os.FreePhysicalMemory / 1MB, 2)
+} | Format-List
+
+Write-Host '--- Recent Shutdown/Reboot Events (1074, 6005, 6006, 6008) ---' -ForegroundColor Yellow
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=1074, 6005, 6006, 6008} -MaxEvents 6 -ErrorAction SilentlyContinue |
+    Select-Object TimeCreated, Id, @{N='User';E={$_.Properties[6].Value}}, @{N='Reason';E={$_.Properties[4].Value}} |
+    Format-Table -Wrap
+
+@@ sys_specs_audit
+title: Hardware Specs & OS Summary
+cat: System & Diagnostics
+lvl: L1
+risk: safe
+icon: 🖥️
+desc: CPU, cores, RAM capacity, BIOS version, motherboard model, and OS build.
+use: Collect hardware details for a ticket, upgrade or asset record.
+tags: specs, hardware, audit, bios, cpu, motherboard, ram
+script:
+Write-Host '=== HARDWARE & OPERATING SYSTEM SPECS ===' -ForegroundColor Cyan
+$cs = Get-CimInstance Win32_ComputerSystem
+$os = Get-CimInstance Win32_OperatingSystem
+$bios = Get-CimInstance Win32_BIOS
+$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+
+[PSCustomObject]@{
+    ComputerName = $cs.Name
+    Manufacturer = $cs.Manufacturer
+    Model = $cs.Model
+    Processor = $cpu.Name
+    Cores_Threads = '{0} Cores / {1} Logical' -f $cpu.NumberOfCores, $cpu.NumberOfLogicalProcessors
+    BiosVersion = $bios.SMBIOSBIOSVersion
+    BiosReleaseDate = $bios.ReleaseDate
+    TotalRAM_GB = [math]::Round($cs.TotalPhysicalMemory / 1GB, 2)
+    OS_Caption = $os.Caption
+    OS_Version = $os.Version
+    OS_Architecture = $os.OSArchitecture
+    Domain = $cs.Domain
+    PartOfDomain = $cs.PartOfDomain
+} | Format-List
+
+@@ sys_systeminfo
+title: SystemInfo Full Dump
+cat: System & Diagnostics
+lvl: L1
+risk: safe
+icon: 📄
+desc: Standard Windows systeminfo report: hotfixes, network cards, and BIOS.
+use: Attach the full report when escalating to L2 or a vendor.
+tags: systeminfo, hotfixes, patch, os, bios
+script:
+systeminfo
+
+@@ sys_whoami
+title: WhoAmI Security Privileges
+cat: System & Diagnostics
+lvl: L2
+risk: safe
+icon: 👤
+desc: Logged-in user SID, group memberships, and assigned Windows security privileges.
+use: Check group membership and privileges when access is denied.
+tags: whoami, user, privileges, sid, groups, admin
+script:
+& "$env:windir\System32\whoami.exe" /all
+
+@@ sys_battery_report
+title: Battery Health Report
+cat: System & Diagnostics
+lvl: L1
+risk: safe
+icon: 🔋
+desc: Generate and open battery capacity, cycle count, and wear level HTML report.
+use: Compare full charge capacity with design capacity. Below about 60%, suggest a new battery.
+tags: battery, health, laptop, power, capacity, powercfg
+script:
+Write-Host 'Generating battery health report...' -ForegroundColor Cyan
+$outPath = "$env:TEMP\battery-report.html"
+powercfg /batteryreport /output $outPath
+if (Test-Path $outPath) {
+    Write-Host "Battery report saved to $outPath" -ForegroundColor Green
+    Start-Process $outPath
+} else {
+    Write-Host 'Battery report not available on desktop hardware.' -ForegroundColor Yellow
+}
+
+@@ sys_critical_events
+title: Critical Errors (Past 24h)
+cat: System & Diagnostics
+lvl: L1
+risk: safe
+icon: ⚠️
+desc: Scan System and Application logs for errors and critical alerts.
+use: See what failed recently before you start changing things.
+tags: event viewer, errors, critical, crashes, logs, dump
+script:
+Write-Host 'Scanning System & Application logs for Critical/Error events...' -ForegroundColor Cyan
+$since = (Get-Date).AddDays(-1)
+$events = Get-WinEvent -FilterHashtable @{LogName=@('System','Application'); Level=@(1,2); StartTime=$since} -MaxEvents 30 -ErrorAction SilentlyContinue
+if ($events) {
+    Write-Host "Found $($events.Count) critical/error event(s):" -ForegroundColor Red
+    $events | Select-Object TimeCreated, LogName, ProviderName, Id, Message | Format-Table -Wrap
+} else {
+    Write-Host 'No Critical or Error events found in past 24 hours.' -ForegroundColor Green
+}
+
+@@ sys_bsod_dumps
+title: BSOD Mini-Dump Inspector
+cat: System & Diagnostics
+lvl: L2
+risk: safe
+admin: yes
+icon: 💥
+desc: Check %SystemRoot%\Minidump for crash dumps and blue screen records.
+use: Check whether crash dumps exist to send to a vendor or open in WinDbg.
+tags: bsod, blue screen, minidump, crash, dump
+script:
+Write-Host '=== BSOD CRASH DUMP INSPECTOR ===' -ForegroundColor Cyan
+$dumpDir = "$env:SystemRoot\Minidump"
+if (Test-Path $dumpDir) {
+    $dumps = Get-ChildItem -Path $dumpDir -Filter '*.dmp' -ErrorAction SilentlyContinue
+    if ($dumps) {
+        Write-Host "Found $($dumps.Count) BSOD dump(s):" -ForegroundColor Red
+        $dumps | Select-Object Name, LastWriteTime, @{N='Size (KB)';E={[math]::Round($_.Length / 1KB, 1)}} | Format-Table -AutoSize
+    } else {
+        Write-Host 'No crash dumps found in Minidump.' -ForegroundColor Green
+    }
+} else {
+    Write-Host 'Minidump folder does not exist. No crash dumps recorded.' -ForegroundColor Green
+}
+
+@@ sys_running_non_ms_services
+title: Non-Microsoft Services
+cat: System & Diagnostics
+lvl: L2
+risk: safe
+icon: 🔍
+desc: List running third-party background services and agent daemons.
+use: Spot third-party services that cause slowness or conflicts.
+tags: services, third party, non-microsoft, background, bloat
+script:
+Write-Host '=== NON-MICROSOFT RUNNING SERVICES ===' -ForegroundColor Cyan
+Get-WmiObject Win32_Service |
+    Where-Object {
+        $_.State -eq 'Running' -and
+        $_.PathName -and
+        $_.PathName -notmatch '(?i)system32|SysWOW64|Microsoft|Windows Defender|svchost'
+    } |
+    Select-Object DisplayName, State, StartMode, PathName |
+    Format-Table -Wrap
+
+@@ sys_installed_programs
+title: Installed Applications List
+cat: System & Diagnostics
+lvl: L1
+risk: safe
+icon: 📋
+desc: Audit installed applications with publishers, versions, and install dates.
+use: Check versions, find unwanted software, or build a reinstall list.
+tags: software, apps, programs, installed, uninstall, version
+script:
+Write-Host '=== INSTALLED SOFTWARE AUDIT ===' -ForegroundColor Cyan
+Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*,
+                 HKLM:\Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\* |
+    Where-Object { $_.DisplayName } |
+    Select-Object DisplayName, DisplayVersion, Publisher, InstallDate |
+    Sort-Object DisplayName |
+    Format-Table -AutoSize
+
+@@ net_quick_ping
+title: Network Connectivity Test
+cat: Network & Connectivity
+lvl: L1
+risk: safe
+icon: 🌐
+desc: Ping Default Gateway, Google DNS (8.8.8.8), Cloudflare (1.1.1.1), and test DNS.
+use: Shows where the connection breaks: local network, internet or DNS.
+tags: ping, network, gateway, dns, connectivity, test
+script:
+Write-Host '=== NETWORK CONNECTIVITY TEST ===' -ForegroundColor Cyan
+$gw = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue).NextHop | Select-Object -First 1
+if ($gw) {
+    Write-Host "1. Gateway ($gw):" -ForegroundColor Yellow
+    Test-Connection -ComputerName $gw -Count 2 | Select-Object Address, ResponseTime, StatusCode | Format-Table
+}
+Write-Host '2. Google DNS (8.8.8.8):' -ForegroundColor Yellow
+Test-Connection -ComputerName 8.8.8.8 -Count 2 | Select-Object Address, ResponseTime, StatusCode | Format-Table
+
+Write-Host '3. Cloudflare DNS (1.1.1.1):' -ForegroundColor Yellow
+Test-Connection -ComputerName 1.1.1.1 -Count 2 | Select-Object Address, ResponseTime, StatusCode | Format-Table
+
+Write-Host '4. DNS Resolution (google.com):' -ForegroundColor Yellow
+try {
+    $dns = Resolve-DnsName -Name 'google.com' -ErrorAction Stop | Select-Object -First 2 Name, IP4Address
+    $dns | Format-Table
+    Write-Host 'DNS resolution status: OPERATIONAL' -ForegroundColor Green
+} catch {
+    Write-Host "DNS Failed: $_" -ForegroundColor Red
+}
+
+@@ net_flush_dns
+title: Flush & Register DNS
+cat: Network & Connectivity
+lvl: L1
+risk: change
+admin: yes
+icon: 🚿
+desc: Clear local DNS resolver cache and trigger dynamic re-registration.
+use: Use when a site or server moved and this PC still goes to the old address.
+tags: flush, dns, ipconfig, resolver, cache
+script:
+Write-Host 'Flushing DNS Resolver Cache...' -ForegroundColor Yellow
+ipconfig /flushdns
+Write-Host 'Registering DNS...' -ForegroundColor Yellow
+ipconfig /registerdns
+Write-Host 'DNS Flush & Registration Complete!' -ForegroundColor Green
+
+@@ net_release_renew
+title: Release & Renew DHCP IP
+cat: Network & Connectivity
+lvl: L1
+risk: change
+admin: yes
+icon: 🔄
+desc: Release current IP lease and request a fresh DHCP lease.
+use: Use for a 169.254 address or an IP conflict. The connection drops briefly.
+tags: dhcp, ip, release, renew, lease, ipconfig
+script:
+Write-Host 'Releasing DHCP lease...' -ForegroundColor Yellow
+ipconfig /release
+Start-Sleep -Seconds 1
+Write-Host 'Renewing DHCP lease...' -ForegroundColor Yellow
+ipconfig /renew
+ipconfig | Select-String 'IPv4|Default Gateway|Subnet'
+
+@@ net_show_wifi_pass
+title: Show Saved Wi-Fi Passwords
+cat: Network & Connectivity
+lvl: L2
+risk: safe
+admin: yes
+icon: 🔑
+desc: Extract all saved wireless profiles and display clear-text security keys.
+use: Connect another device to a known network. Clear the console afterwards.
+tags: wifi, wlan, password, key, ssid, secret
+script:
+$names = (netsh wlan show profiles) | Select-String ':\s(.+)$' | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() }
+if (-not $names) { Write-Host 'No saved Wi-Fi networks.'; return }
+$names | ForEach-Object {
+    $d = netsh wlan show profile name="$_" key=clear
+    $k = $d | Select-String 'Key Content\s*:\s(.+)$'; $t = $d | Select-String 'Authentication\s*:\s(.+)$' | Select-Object -First 1
+    [PSCustomObject]@{ SSID = $_; Security = if ($t) { $t.Matches[0].Groups[1].Value.Trim() }; Password = if ($k) { $k.Matches[0].Groups[1].Value.Trim() } else { '<none or hidden>' } }
+} | Format-Table -AutoSize
+
+@@ net_listening_ports
+title: Listening Ports & Connections
+cat: Network & Connectivity
+lvl: L2
+risk: safe
+icon: 🚪
+desc: Map TCP/UDP ports to process names and PIDs.
+use: Find which program uses a port, or confirm a service is listening.
+tags: netstat, ports, listening, tcp, udp, process
+script:
+Write-Host '=== ACTIVE LISTENING PORTS ===' -ForegroundColor Cyan
+Get-NetTCPConnection -State Listen |
+    Select-Object LocalAddress, LocalPort, State, OwningProcess,
+        @{N='ProcessName';E={(Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName}} |
+    Sort-Object LocalPort |
+    Format-Table -AutoSize
+
+@@ net_route_print
+title: Routing Table (route print)
+cat: Network & Connectivity
+lvl: L3
+risk: safe
+icon: 🛣️
+desc: Display active IPv4 and IPv6 network routes and metrics.
+use: Check VPN and multi-adapter routing problems.
+tags: route, routing, gateway, metric, ip
+script:
+route print -4
+
+@@ net_arp_cache
+title: ARP Table (arp -a)
+cat: Network & Connectivity
+lvl: L2
+risk: safe
+icon: 📡
+desc: Show active IP-to-Physical Address ARP cache entries.
+use: Match IP addresses to MAC addresses, or spot an IP conflict.
+tags: arp, mac, ip, physical address, lan
+script:
+arp -a
+
+@@ net_public_ip
+title: Public IP & Location
+cat: Network & Connectivity
+lvl: L1
+risk: safe
+icon: 🌍
+desc: Query external public IP, ISP provider, and geolocation.
+use: Check the outside address for firewall allow lists, or whether a VPN is active. Sends a request to ipinfo.io.
+tags: public ip, isp, external ip, location, geolocate
+script:
+Write-Host 'Querying external IP...' -ForegroundColor Cyan
+try {
+    $info = Invoke-RestMethod -Uri 'https://ipinfo.io/json' -TimeoutSec 6
+    [PSCustomObject]@{
+        Public_IP = $info.ip
+        ISP_Org = $info.org
+        City = $info.city
+        Region = $info.region
+        Country = $info.country
+        Timezone = $info.timezone
+    } | Format-List
+} catch {
+    Write-Warning "Lookup failed: $_"
+}
+
+@@ net_reset_stack
+title: Reset Winsock & TCP/IP Stack
+cat: Network & Connectivity
+lvl: L2
+risk: danger
+admin: yes
+icon: ⚡
+desc: Reset Winsock catalog and TCP/IP stack (requires computer restart).
+use: Last resort when nothing connects after malware or VPN removal. Fixed IP settings are lost.
+tags: winsock, reset, network, tcp/ip, repair
+script:
+Write-Host 'Resetting Winsock catalog...' -ForegroundColor Yellow
+netsh winsock reset
+Write-Host 'Resetting TCP/IP stack...' -ForegroundColor Yellow
+netsh int ip reset
+Write-Host 'Stack reset complete. Please REBOOT machine.' -ForegroundColor Green
+
+@@ disk_health_smart
+title: Drive S.M.A.R.T. & Health
+cat: Storage & Disks
+lvl: L1
+risk: safe
+admin: yes
+icon: 💾
+desc: Query drive media types (NVMe, SSD, HDD) and SMART health status.
+use: If health is not "Healthy", back up the data at once.
+tags: smart, disk, health, drive, ssd, hdd, nvme
+script:
+Write-Host '=== PHYSICAL DISK HEALTH & SMART STATUS ===' -ForegroundColor Cyan
+Get-PhysicalDisk | Select-Object DeviceId, FriendlyName, MediaType, BusType, OperationalStatus, HealthStatus, @{N='Size (GB)';E={[math]::Round($_.Size / 1GB, 1)}} | Format-Table -AutoSize
+Get-Disk | Select-Object Number, FriendlyName, PartitionStyle, HealthStatus | Format-Table -AutoSize
+
+@@ disk_clean_temp
+title: Safe Temp Files Cleaner
+cat: Storage & Disks
+lvl: L1
+risk: change
+admin: yes
+icon: 🧹
+desc: Clean %TEMP% and C:\Windows\Temp safely with space tally.
+use: Safe first step for a full disk. Files in use are skipped.
+tags: clean, temp, space, cache, purge, cleanup
+script:
+$freed = 0
+foreach ($dir in $env:TEMP, "$env:windir\Temp") {
+    Write-Host "Cleaning: $dir"
+    Get-ChildItem $dir -Recurse -Force -File -ErrorAction SilentlyContinue | ForEach-Object {
+        $len = $_.Length
+        try { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction Stop; $freed += $len } catch {}
+    }
+}
+Write-Host "Done. Space freed: $([math]::Round($freed / 1MB, 1)) MB (files in use were skipped)."
+
+@@ disk_chkdsk_scan
+title: Check Disk Read-Only Scan
+cat: Storage & Disks
+lvl: L2
+risk: safe
+admin: yes
+icon: 🔍
+desc: Perform non-destructive file system integrity scan on C:.
+use: Check for file system errors without changing anything.
+tags: chkdsk, check disk, file system, corruption, bad sectors
+script:
+chkdsk C:
+
+@@ disk_large_files
+title: Find Top 20 Large Files (>500MB)
+cat: Storage & Disks
+lvl: L2
+risk: safe
+admin: yes
+icon: 📦
+desc: Scan system drive for large space-consuming files.
+use: Find what is filling the disk. Can take several minutes.
+tags: space, large files, disk usage, size, storage hog
+script:
+Write-Host 'Scanning C:\ for files exceeding 500 MB...' -ForegroundColor Cyan
+Get-ChildItem -Path 'C:\' -Recurse -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Length -gt 500MB } |
+    Sort-Object Length -Descending |
+    Select-Object -First 20 FullName, @{N='Size (GB)';E={[math]::Round($_.Length / 1GB, 2)}}, LastWriteTime |
+    Format-Table -AutoSize
+
+@@ disk_trim_ssd
+title: Optimize Drive C: (TRIM / Defrag)
+cat: Storage & Disks
+lvl: L2
+risk: change
+admin: yes
+icon: ⚡
+desc: Runs the right optimization for the C: drive: TRIM on SSDs, defragmentation on hard disks.
+use: Windows picks TRIM for SSDs and defragmentation for hard disks.
+tags: trim, defrag, ssd, optimize, drive
+script:
+Optimize-Volume -DriveLetter C -Verbose
+
+@@ srv_domain_dc
+title: Domain Status & DC Locator
+cat: Windows Server & AD
+lvl: L1
+risk: safe
+icon: 🏛️
+desc: Verify Active Directory domain membership and locate primary Domain Controller.
+use: Confirm that the PC is on the domain and can find a domain controller.
+tags: domain, active directory, dc, nltest, workgroup, server
+script:
+Write-Host '=== DOMAIN & DIRECTORY STATUS ===' -ForegroundColor Cyan
+$cs = Get-CimInstance Win32_ComputerSystem
+Write-Host "Computer Name: $($cs.Name)"
+Write-Host "Domain: $($cs.Domain)"
+Write-Host "Part of Domain: $($cs.PartOfDomain)"
+
+if ($cs.PartOfDomain) {
+    nltest /dsgetdc:
+} else {
+    Write-Host 'Machine is operating in Workgroup mode.' -ForegroundColor Yellow
+}
+
+@@ srv_gpupdate
+title: Force Group Policy Update
+cat: Windows Server & AD
+lvl: L1
+risk: change
+admin: yes
+icon: 🔄
+desc: Force immediate refresh of computer and user policies.
+use: Apply a new policy now, for example mapped drives or printers.
+tags: gpupdate, group policy, gpo, policy, refresh
+script:
+gpupdate /force
+
+@@ srv_gpresult
+title: Applied Group Policies (gpresult)
+cat: Windows Server & AD
+lvl: L2
+risk: safe
+icon: 📜
+desc: Generate summary report of all applied GPO policies.
+use: See which policies apply to this user and PC.
+tags: gpresult, gpo, group policy, policies, report
+script:
+gpresult /r
+
+@@ srv_active_sessions
+title: Active RDP & User Sessions
+cat: Windows Server & AD
+lvl: L2
+risk: safe
+icon: 👥
+desc: List active interactive and remote desktop user sessions.
+use: Check who is signed in before restarting a server.
+tags: quser, qwinsta, sessions, rdp, remote desktop, terminal
+script:
+try { quser } catch { qwinsta }
+
+@@ srv_iis_reset
+title: Restart IIS Web Server (iisreset)
+cat: Windows Server & AD
+lvl: L3
+risk: danger
+admin: yes
+icon: 🌐
+desc: Restart Internet Information Services and W3WP pools.
+use: All websites on the server go offline briefly. Prefer recycling a single app pool.
+tags: iis, iisreset, web server, w3wp, website
+script:
+iisreset
+
+@@ srv_network_shares
+title: List SMB File Shares
+cat: Windows Server & AD
+lvl: L2
+risk: safe
+admin: yes
+icon: 📁
+desc: Display SMB shared folders, local paths, and client sessions.
+use: See what is shared from this PC and who is connected.
+tags: shares, smb, net share, fileshare, server
+script:
+Write-Host '=== SMB SHARES ===' -ForegroundColor Cyan
+net share
+Write-Host '--- Open SMB Sessions ---' -ForegroundColor Yellow
+Get-SmbSession -ErrorAction SilentlyContinue | Select-Object ClientComputerName, ClientUserName, NumOpens | Format-Table -AutoSize
+
+@@ srv_firewall_status
+title: Firewall Profiles Status
+cat: Security & Defender
+lvl: L2
+risk: safe
+icon: 🛡️
+desc: Check Domain, Private, and Public firewall rule profiles.
+use: All three profiles should be enabled.
+tags: firewall, netfirewall, security, rules, port
+script:
+Get-NetFirewallProfile | Select-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction | Format-Table -AutoSize
+
+@@ rep_restart_explorer
+title: Restart Windows Explorer
+cat: Repair & Maintenance
+lvl: L1
+risk: change
+icon: 🔄
+desc: Restart explorer.exe to fix frozen taskbars, missing icons, or desktop lag.
+use: Fixes a frozen taskbar or Start menu without a restart. Open folders close.
+tags: explorer, taskbar, desktop, frozen, shell
+script:
+Write-Host 'Restarting Windows Explorer shell...' -ForegroundColor Yellow
+Stop-Process -Name explorer -Force
+Start-Sleep -Milliseconds 800
+Start-Process explorer
+Write-Host 'Explorer restarted.' -ForegroundColor Green
+
+@@ rep_spooler_clear
+title: Restart Spooler & Purge Queue
+cat: Repair & Maintenance
+lvl: L1
+risk: change
+admin: yes
+icon: 🖨️
+desc: Restart print spooler and delete stuck .spl / .shd print jobs.
+use: Fixes stuck print jobs. All waiting jobs are deleted and must be printed again.
+tags: print, spooler, printer, queue, stuck, jobs
+script:
+Write-Host 'Stopping Print Spooler...' -ForegroundColor Yellow
+Stop-Service -Name Spooler -Force
+$spoolDir = "$env:SystemRoot\System32\spool\PRINTERS"
+if (Test-Path $spoolDir) {
+    Remove-Item "$spoolDir\*" -Force -Recurse -ErrorAction SilentlyContinue
+    Write-Host 'Cleared stuck spool jobs.' -ForegroundColor Yellow
+}
+Start-Service -Name Spooler
+Write-Host 'Print Spooler restarted.' -ForegroundColor Green
+
+@@ rep_sfc_scannow
+title: System File Checker (sfc /scannow)
+cat: Repair & Maintenance
+lvl: L2
+risk: change
+admin: yes
+icon: 🩺
+desc: Scan and repair corrupted Windows system files.
+use: Use when Windows features crash. If it cannot repair files, run DISM and then this again.
+tags: sfc, scannow, corrupt, repair, system files
+script:
+sfc /scannow
+
+@@ rep_dism_repair
+title: DISM Component Store Repair
+cat: Repair & Maintenance
+lvl: L2
+risk: change
+admin: yes
+icon: 🔧
+desc: Scan and repair Windows Component Store via RestoreHealth.
+use: Run when sfc cannot repair files. Needs internet and 10 to 30 minutes.
+tags: dism, restorehealth, component store, repair, corrupted
+script:
+Write-Host 'Scanning component store...' -ForegroundColor Cyan
+DISM /Online /Cleanup-Image /ScanHealth
+Write-Host 'Restoring component store...' -ForegroundColor Yellow
+DISM /Online /Cleanup-Image /RestoreHealth
+
+@@ rep_enable_rdp
+title: Enable Remote Desktop (RDP)
+cat: Repair & Maintenance
+lvl: L2
+risk: danger
+admin: yes
+icon: 🖥️
+desc: Enable RDP in registry and open Windows Firewall rules.
+use: Allow remote sign-in to this PC. Never expose RDP directly to the internet.
+tags: rdp, remote desktop, enable, firewall, remote access
+script:
+Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 0
+Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name 'UserAuthentication' -Value 1
+Enable-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue
+Write-Host 'Remote Desktop (RDP) is now ENABLED.' -ForegroundColor Green
+
+@@ app_install_chrome
+title: Install Google Chrome
+cat: App Installers
+lvl: L1
+risk: change
+admin: yes
+icon: 🌐
+desc: Silent installation of Google Chrome browser.
+use: New PC setup or browser repair.
+tags: chrome, google, browser, install
+script:
+if (Get-Command winget -ErrorAction SilentlyContinue) {
+    winget install --id Google.Chrome -e --silent --accept-package-agreements --accept-source-agreements
+} else {
+    $url = 'https://dl.google.com/chrome/install/latest/chrome_installer.exe'
+    $out = "$env:TEMP\chrome_installer.exe"
+    Invoke-WebRequest -Uri $url -OutFile $out
+    Start-Process $out -ArgumentList '/silent /install' -Wait
+    Remove-Item $out -Force -ErrorAction SilentlyContinue
+}
+Write-Host 'Google Chrome installation complete.' -ForegroundColor Green
+
+@@ app_install_7zip
+title: Install 7-Zip
+cat: App Installers
+lvl: L1
+risk: change
+admin: yes
+icon: 🗜️
+desc: Silent installation of 7-Zip archive utility.
+use: Open .7z, .rar and other archives.
+tags: 7zip, zip, archive, install, compression
+script:
+if (Get-Command winget -ErrorAction SilentlyContinue) {
+    winget install --id 7zip.7zip -e --silent --accept-package-agreements --accept-source-agreements
+} else {
+    $url = 'https://www.7-zip.org/a/7z2408-x64.exe'
+    $out = "$env:TEMP\7z_install.exe"
+    Invoke-WebRequest -Uri $url -OutFile $out
+    Start-Process $out -ArgumentList '/S' -Wait
+    Remove-Item $out -Force -ErrorAction SilentlyContinue
+}
+Write-Host '7-Zip installed.' -ForegroundColor Green
+
+@@ app_install_notepadpp
+title: Install Notepad++
+cat: App Installers
+lvl: L1
+risk: change
+admin: yes
+icon: 📝
+desc: Silent installation of Notepad++ editor.
+use: Handy editor for logs and scripts.
+tags: notepad++, editor, text, code, install
+script:
+winget install --id Notepad++.Notepad++ -e --silent --accept-package-agreements --accept-source-agreements
+
+@@ app_install_anydesk
+title: Get AnyDesk Portable
+cat: App Installers
+lvl: L1
+risk: change
+icon: 🤝
+desc: Downloads AnyDesk from anydesk.com to the Desktop and starts it.
+use: Give remote support to users outside the network.
+tags: anydesk, remote support, helpdesk, remote desktop
+script:
+$desktop = [Environment]::GetFolderPath('Desktop')
+$out = "$desktop\AnyDesk.exe"
+$url = 'https://download.anydesk.com/AnyDesk.exe'
+Invoke-WebRequest -Uri $url -OutFile $out
+Write-Host "AnyDesk downloaded to Desktop: $out" -ForegroundColor Green
+Start-Process $out

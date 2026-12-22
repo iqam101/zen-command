@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Windows;
+using ZenCommand.Services;
 
 namespace ZenCommand
 {
@@ -12,7 +13,7 @@ namespace ZenCommand
 
             try
             {
-                File.AppendAllText("app_debug.log", string.Format("[{0}] App.OnStartup entered\n", DateTime.Now));
+                AppInfo.Log("App.OnStartup entered");
             }
             catch { }
 
@@ -22,13 +23,13 @@ namespace ZenCommand
             {
                 var ex = args.ExceptionObject as Exception;
                 string msg = ex != null ? ex.ToString() : "Unknown fatal error";
-                try { File.AppendAllText("app_debug.log", string.Format("[{0}] UnhandledException: {1}\n", DateTime.Now, msg)); } catch { }
+                try { AppInfo.Log(string.Format("UnhandledException: {0}", msg)); } catch { }
             };
 
             DispatcherUnhandledException += (s, args) =>
             {
                 string msg = args.Exception != null ? args.Exception.ToString() : "Unknown error";
-                try { File.AppendAllText("app_debug.log", string.Format("[{0}] DispatcherUnhandledException: {1}\n", DateTime.Now, msg)); } catch { }
+                try { AppInfo.Log(string.Format("DispatcherUnhandledException: {0}", msg)); } catch { }
                 args.Handled = true;
             };
 
@@ -42,13 +43,13 @@ namespace ZenCommand
 
                     var window = new MainWindow();
                     MainWindow = window;
-                    window.Width = 1150;
-                    window.Height = 600;
+                    window.Width = 1280;
+                    window.Height = 720;
                     window.Show();
                     window.UpdateLayout();
 
                     string demoOutput = "================================================================================\r\n" +
-                                        "ZEN COMMAND v2.0 - LIVE SYSTEM & NETWORK AUDIT\r\n" +
+                                        "ZEN COMMAND v" + AppInfo.VersionText + " - LIVE SYSTEM & NETWORK AUDIT\r\n" +
                                         "================================================================================\r\n" +
                                         "[12:00:01] Host: WIN-SRV2022-DC01 | User: DOMAIN\\Administrator (ELEVATED)\r\n" +
                                         "[12:00:01] OS: Windows Server 2022 Datacenter (64-bit) | Uptime: 42d 18h 12m\r\n" +
@@ -69,7 +70,7 @@ namespace ZenCommand
                                         "   NetBIOS over Tcpip. . . . . . . . : Enabled\r\n" +
                                         "--------------------------------------------------------------------------------\r\n" +
                                         "[STATUS] All network adapters operational. Default gateway reachable (0.42 ms).\r\n" +
-                                        "[STATUS] Ready for next command. 64 tools available.";
+                                        "[STATUS] Ready for next command. All tools available.";
 
                     window.PrepareForScreenshot(demoOutput);
 
@@ -93,13 +94,19 @@ namespace ZenCommand
                     window.ApplyTheme("obsidian_synth");
                     window.SaveVisualScreenshot(Path.Combine(outDir, "05_zen_command_obsidian.png"));
 
-                    File.AppendAllText("app_debug.log", string.Format("[{0}] Screenshots generated in {1}\n", DateTime.Now, outDir));
+                    window.ApplyTheme("cyber_green");
+                    window.ShowDialogForScreenshot("info", "l3_lockout_source");
+                    window.SaveVisualScreenshot(Path.Combine(outDir, "06_command_info.png"));
+                    window.ShowDialogForScreenshot("prerun", "l2_restart_adapter");
+                    window.SaveVisualScreenshot(Path.Combine(outDir, "07_before_running.png"));
+
+                    AppInfo.Log(string.Format("Screenshots generated in {0}", outDir));
                     Shutdown(0);
                     return;
                 }
                 catch (Exception ex)
                 {
-                    File.AppendAllText("app_debug.log", string.Format("[{0}] Screenshot error: {1}\n", DateTime.Now, ex.ToString()));
+                    AppInfo.Log(string.Format("Screenshot error: {0}", ex.ToString()));
                     Shutdown(1);
                     return;
                 }
@@ -107,18 +114,18 @@ namespace ZenCommand
 
             try
             {
-                File.AppendAllText("app_debug.log", string.Format("[{0}] Creating MainWindow...\n", DateTime.Now));
+                AppInfo.Log("Creating MainWindow...");
                 var window = new MainWindow();
                 MainWindow = window;
-                File.AppendAllText("app_debug.log", string.Format("[{0}] Showing MainWindow...\n", DateTime.Now));
+                AppInfo.Log("Showing MainWindow...");
                 window.Show();
-                File.AppendAllText("app_debug.log", string.Format("[{0}] MainWindow.Show() succeeded\n", DateTime.Now));
+                AppInfo.Log("MainWindow.Show() succeeded");
             }
             catch (Exception ex)
             {
                 try
                 {
-                    File.AppendAllText("app_debug.log", string.Format("[{0}] EXCEPTION creating MainWindow: {1}\n", DateTime.Now, ex.ToString()));
+                    AppInfo.Log(string.Format("EXCEPTION creating MainWindow: {0}", ex.ToString()));
                 }
                 catch { }
                 MessageBox.Show("Error initializing Zen Command window: " + ex.Message + "\n\nDetails: " + ex.InnerException, "Zen Command Initialization Error", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -129,7 +136,7 @@ namespace ZenCommand
         {
             try
             {
-                File.AppendAllText("app_debug.log", string.Format("[{0}] App.OnExit called with code {1}\n", DateTime.Now, e.ApplicationExitCode));
+                AppInfo.Log(string.Format("App.OnExit called with code {0}", e.ApplicationExitCode));
             }
             catch { }
             base.OnExit(e);

@@ -1,0 +1,921 @@
+# ZEN COMMAND CATALOG - L3 AND ABOVE: SYSADMIN / ENGINEER
+# Format is documented in Catalog/README.md
+
+@@ l3_dcdiag
+title: Domain Controller Health (dcdiag)
+cat: Active Directory
+lvl: L3
+admin: yes
+icon: 🏥
+desc: Runs the standard health tests and shows only the failures.
+use: Run on a domain controller first when sign-ins, policies or replication misbehave.
+tags: dcdiag, domain controller, health
+script:
+if (Get-Command dcdiag -ErrorAction SilentlyContinue) { dcdiag /q; if ($LASTEXITCODE -eq 0) { Write-Host 'dcdiag finished. No output above means no errors.' } } else { Write-Host 'dcdiag is not installed. Run on a domain controller or install the RSAT AD DS tools.' }
+
+@@ l3_replsummary
+title: AD Replication Summary
+cat: Active Directory
+lvl: L3
+admin: yes
+icon: 🔁
+desc: Shows replication failures and the largest delay for every domain controller.
+use: Failures or a delay above one hour explain passwords and policies that differ between sites.
+tags: repadmin, replication, domain controller
+script:
+if (Get-Command repadmin -ErrorAction SilentlyContinue) { repadmin /replsummary; repadmin /showrepl * /errorsonly } else { Write-Host 'repadmin is not installed. Run on a domain controller or install the RSAT AD DS tools.' }
+
+@@ l3_fsmo
+title: FSMO Role Holders
+cat: Active Directory
+lvl: L3
+needs: ActiveDirectory
+icon: 👑
+desc: Shows which domain controllers hold the five FSMO roles, and the functional levels.
+use: Check before retiring or rebooting a domain controller.
+tags: fsmo, pdc, rid, schema master
+script:
+$d = Get-ADDomain; $f = Get-ADForest
+[PSCustomObject]@{ PDCEmulator = $d.PDCEmulator; RIDMaster = $d.RIDMaster; InfrastructureMaster = $d.InfrastructureMaster; SchemaMaster = $f.SchemaMaster; DomainNamingMaster = $f.DomainNamingMaster; DomainMode = $d.DomainMode; ForestMode = $f.ForestMode } | Format-List
+
+@@ l3_dc_list
+title: List All Domain Controllers
+cat: Active Directory
+lvl: L3
+needs: ActiveDirectory
+icon: 🏛️
+desc: Lists every domain controller with site, IP address, OS and Global Catalog role.
+use: Quick map of the domain before maintenance or troubleshooting.
+tags: domain controllers, site, global catalog
+script:
+Get-ADDomainController -Filter * | Format-Table HostName, Site, IPv4Address, OperatingSystem, IsGlobalCatalog, IsReadOnly -AutoSize
+
+@@ l3_lockout_source
+title: Find Account Lockout Source
+cat: Active Directory
+lvl: L3
+needs: ActiveDirectory
+icon: 🕵️
+desc: Reads lockout events (4740) on the PDC emulator and shows the computer that caused each one.
+use: Go to the "Caller" computer and clear old saved passwords. Needs access to the DC security log.
+tags: lockout, 4740, caller computer, locked
+param: UserName | User name (blank = all users) | | optional
+script:
+$pdc = (Get-ADDomain).PDCEmulator
+$e = Get-WinEvent -ComputerName $pdc -FilterHashtable @{LogName='Security'; Id=4740} -MaxEvents 200 -ErrorAction SilentlyContinue | Select-Object TimeCreated, @{N='User';E={$_.Properties[0].Value}}, @{N='Caller';E={$_.Properties[1].Value}}
+if ($UserName) { $e = $e | Where-Object User -eq $UserName }
+if ($e) { $e | Format-Table -AutoSize } else { Write-Host "No matching lockout events on $pdc (or no access to its Security log)." }
+
+@@ l3_stale_computers
+title: Stale Computer Accounts
+cat: Active Directory
+lvl: L3
+needs: ActiveDirectory
+icon: 🕸️
+desc: Lists enabled computers that have not signed in for the given number of days. Read-only.
+use: Review for cleanup. Disable first and delete weeks later.
+tags: stale, inactive, computers, cleanup
+param: Days | Days without sign-in | 90
+script:
+$cut = (Get-Date).AddDays(-[int]$Days)
+Get-ADComputer -Filter 'Enabled -eq $true' -Properties LastLogonDate, OperatingSystem | Where-Object { $_.LastLogonDate -lt $cut } | Sort-Object LastLogonDate | Format-Table Name, LastLogonDate, OperatingSystem -AutoSize
+
+@@ l3_stale_users
+title: Inactive User Accounts
+cat: Active Directory
+lvl: L3
+needs: ActiveDirectory
+icon: 👻
+desc: Lists enabled users who have not signed in for the given number of days. Read-only.
+use: For access reviews and licence cleanup. Check service accounts before disabling anything.
+tags: inactive, stale, users, audit
+param: Days | Days without sign-in | 90
+script:
+$cut = (Get-Date).AddDays(-[int]$Days)
+Get-ADUser -Filter 'Enabled -eq $true' -Properties LastLogonDate, PasswordLastSet | Where-Object { $_.LastLogonDate -lt $cut } | Sort-Object LastLogonDate | Format-Table SamAccountName, Name, LastLogonDate, PasswordLastSet -AutoSize
+
+@@ l3_privileged_groups
+title: Audit Privileged AD Groups
+cat: Active Directory
+lvl: L3
+needs: ActiveDirectory
+icon: 🛂
+desc: Lists members of Domain, Enterprise and Schema Admins, including nested members.
+use: Run monthly. Every name should be known and justified.
+tags: domain admins, privileged, audit, security
+script:
+foreach ($g in 'Domain Admins', 'Enterprise Admins', 'Schema Admins') {
+    Write-Host "--- $g ---"
+    Get-ADGroupMember $g -Recursive -ErrorAction SilentlyContinue | Format-Table SamAccountName, Name, objectClass -AutoSize
+}
+
+@@ l3_password_never_expires
+title: Accounts with Non-Expiring Passwords
+cat: Active Directory
+lvl: L3
+needs: ActiveDirectory
+icon: ♾️
+desc: Lists enabled accounts whose password never expires, with the password age.
+use: Security audit. Move old service accounts to managed service accounts (gMSA).
+tags: password never expires, audit, service account
+script:
+Get-ADUser -Filter 'Enabled -eq $true -and PasswordNeverExpires -eq $true' -Properties PasswordLastSet, LastLogonDate | Sort-Object PasswordLastSet | Format-Table SamAccountName, PasswordLastSet, LastLogonDate -AutoSize
+
+@@ l3_ad_disable_user
+title: Disable AD User (Leaver)
+cat: Active Directory
+lvl: L3
+risk: danger
+needs: ActiveDirectory
+icon: ⛔
+desc: Disables a domain account and notes the date in its description. Nothing is deleted.
+use: First step for a leaver. Also revoke Microsoft 365 sessions with "Revoke Microsoft 365 Sessions".
+tags: disable, leaver, offboarding, user
+param: UserName | User name |
+script:
+$u = Get-ADUser $UserName -Properties Description -ErrorAction Stop
+Disable-ADAccount $u -ErrorAction Stop
+Set-ADUser $u -Description "Disabled $(Get-Date -Format yyyy-MM-dd). $($u.Description)"
+Get-ADUser $UserName -Properties Description | Format-List Name, Enabled, Description
+
+@@ l3_ad_recycle
+title: List Deleted AD Objects
+cat: Active Directory
+lvl: L3
+needs: ActiveDirectory
+icon: ♻️
+desc: Shows whether the AD Recycle Bin is enabled and lists recently deleted objects.
+use: Find an account deleted by mistake, then restore it with Restore-ADObject and its ObjectGUID.
+tags: recycle bin, deleted, restore
+script:
+$on = (Get-ADOptionalFeature 'Recycle Bin Feature').EnabledScopes.Count -gt 0
+Write-Host "AD Recycle Bin enabled: $on"
+Get-ADObject -Filter 'isDeleted -eq $true -and Name -ne "Deleted Objects"' -IncludeDeletedObjects -Properties whenChanged, objectClass | Sort-Object whenChanged -Descending | Select-Object -First 30 Name, objectClass, whenChanged, ObjectGUID | Format-Table -AutoSize
+
+@@ l3_laps
+title: Read LAPS Admin Password
+cat: Active Directory
+lvl: L3
+needs: LAPS
+mode: terminal
+icon: 🗝️
+desc: Shows the managed local administrator password of a computer (Windows LAPS).
+use: Use to sign in to a PC that lost its domain trust. Reading it is audited; close the window afterwards.
+tags: laps, local admin, password
+param: ComputerName | Computer name |
+script:
+Get-LapsADPassword -Identity $ComputerName -AsPlainText | Format-List ComputerName, Account, Password, ExpirationTimestamp
+
+@@ l3_gpo_backup
+title: Back Up All Group Policies
+cat: Active Directory
+lvl: L3
+needs: GroupPolicy
+icon: 💾
+desc: Exports every GPO in the domain to a dated folder.
+use: Run before any policy change so you can roll back.
+tags: gpo, backup, group policy
+param: Folder | Backup folder | C:\GPOBackup
+script:
+$t = Join-Path $Folder (Get-Date -Format yyyyMMdd_HHmmss)
+New-Item -ItemType Directory $t -Force | Out-Null
+$r = Backup-GPO -All -Path $t
+Write-Host "Backed up $(@($r).Count) policies to $t"
+
+@@ l3_time_source
+title: Domain Time Hierarchy
+cat: Active Directory
+lvl: L3
+icon: ⏱️
+desc: Shows this machine's time source and offset, and compares all domain controllers.
+use: Kerberos fails when clocks differ by more than 5 minutes. The PDC should use a reliable outside source.
+tags: w32tm, ntp, kerberos, pdc, time
+script:
+w32tm /query /source
+w32tm /query /status
+if ((Get-CimInstance Win32_ComputerSystem).PartOfDomain) { w32tm /monitor }
+
+@@ l3_kerberos
+title: Kerberos Tickets
+cat: Active Directory
+lvl: L3
+icon: 🎟️
+desc: Lists the Kerberos tickets of the current session with encryption type and expiry.
+use: Check whether single sign-on really uses Kerberos. No ticket for a service means a fallback to NTLM.
+tags: klist, kerberos, ticket, spn, ntlm
+script:
+& "$env:windir\System32\klist.exe"
+
+@@ l3_spn_duplicates
+title: Find Duplicate SPNs
+cat: Active Directory
+lvl: L3
+icon: 👯
+desc: Searches the domain for service principal names registered twice.
+use: Duplicates break Kerberos for SQL and web services ("Cannot generate SSPI context").
+tags: spn, setspn, kerberos, sspi
+script:
+if ((Get-CimInstance Win32_ComputerSystem).PartOfDomain) { setspn -X } else { Write-Host 'This PC is not joined to a domain.' }
+
+@@ l3_roles
+title: Installed Server Roles & Features
+cat: Windows Server & AD
+lvl: L3
+needs: ServerManager
+icon: 🧱
+desc: Lists every role and feature installed on this server.
+use: Document a server before migration, or find roles that should not be there.
+tags: roles, features, server manager
+script:
+Get-WindowsFeature | Where-Object Installed | Format-Table DisplayName, Name, FeatureType -AutoSize
+
+@@ l3_dhcp_scopes
+title: DHCP Scope Usage
+cat: Windows Server & AD
+lvl: L3
+needs: DhcpServer
+icon: 🏊
+desc: Shows each DHCP scope with used and free addresses.
+use: Above 90% in use, new devices stop getting an address. Extend the scope or shorten leases.
+tags: dhcp, scope, lease, exhausted
+param: Server | DHCP server | %COMPUTERNAME%
+script:
+Get-DhcpServerv4ScopeStatistics -ComputerName $Server | Format-Table ScopeId, InUse, Free, PercentageInUse, Reserved, Pending -AutoSize
+
+@@ l3_dns_zones
+title: DNS Zones & Forwarders
+cat: Windows Server & AD
+lvl: L3
+needs: DnsServer
+icon: 🌐
+desc: Lists zones, forwarders and scavenging settings of a DNS server.
+use: Check forwarders when outside names fail, and scavenging when old records remain.
+tags: dns server, zone, forwarder, scavenging
+param: Server | DNS server | %COMPUTERNAME%
+script:
+Get-DnsServerZone -ComputerName $Server | Format-Table ZoneName, ZoneType, IsDsIntegrated, IsReverseLookupZone, DynamicUpdate -AutoSize
+Get-DnsServerForwarder -ComputerName $Server | Format-List IPAddress, UseRootHint, Timeout
+Get-DnsServerScavenging -ComputerName $Server | Format-List ScavengingState, ScavengingInterval, LastScavengeTime
+
+@@ l3_iis_sites
+title: IIS Sites & App Pools
+cat: Windows Server & AD
+lvl: L3
+admin: yes
+needs: WebAdministration
+icon: 🕸️
+desc: Lists IIS sites with state and bindings, and every application pool.
+use: Find a stopped pool behind a 503 error, or a wrong binding.
+tags: iis, app pool, 503, binding, website
+script:
+Import-Module WebAdministration
+Get-ChildItem IIS:\Sites | Format-Table Name, State, PhysicalPath, @{N='Bindings';E={($_.Bindings.Collection | ForEach-Object bindingInformation) -join ' | '}} -AutoSize
+Get-ChildItem IIS:\AppPools | Format-Table Name, State, ManagedRuntimeVersion -AutoSize
+
+@@ l3_iis_recycle
+title: Recycle One IIS App Pool
+cat: Windows Server & AD
+lvl: L3
+risk: change
+admin: yes
+needs: WebAdministration
+icon: 🔄
+desc: Recycles a single application pool without restarting all of IIS.
+use: Prefer this over iisreset on shared servers, because other sites stay online.
+tags: iis, app pool, recycle
+param: PoolName | Application pool | DefaultAppPool
+script:
+Import-Module WebAdministration
+Restart-WebAppPool -Name $PoolName
+Get-WebAppPoolState -Name $PoolName | Format-List Value
+
+@@ l3_open_files
+title: Open Files on This File Server
+cat: Windows Server & AD
+lvl: L3
+admin: yes
+icon: 📂
+desc: Lists files that network users have open, with user and computer.
+use: Find who is locking a file that others cannot edit or delete.
+tags: smb, open files, locked, file server
+param: Filter | Path contains (blank = all) | | optional
+script:
+$f = Get-SmbOpenFile | Where-Object { -not $Filter -or $_.Path -like "*$Filter*" }
+if ($f) { $f | Format-Table FileId, ClientUserName, ClientComputerName, Path -AutoSize } else { Write-Host 'No matching open files.' }
+
+@@ l3_close_file
+title: Close an Open Network File
+cat: Windows Server & AD
+lvl: L3
+risk: danger
+admin: yes
+icon: 🔨
+desc: Forces one open file closed by its FileId. The user can lose unsaved changes.
+use: Take the FileId from "Open Files on This File Server" and contact the user first.
+tags: smb, close file, unlock
+param: FileId | FileId |
+script:
+Close-SmbOpenFile -FileId $FileId -Force
+if ($?) { Write-Host "File $FileId closed." }
+
+@@ l3_ntfs_perms
+title: NTFS Permissions of a Folder
+cat: Windows Server & AD
+lvl: L3
+icon: 📋
+desc: Lists who has which rights on a folder and whether they are inherited.
+use: Explains "access denied". Compare with share permissions; the stricter one wins.
+tags: acl, ntfs, permissions, access denied
+param: Path | Folder or UNC path | C:\
+script:
+$a = Get-Acl -LiteralPath $Path
+Write-Host "Owner: $($a.Owner)"
+$a.Access | Format-Table IdentityReference, FileSystemRights, AccessControlType, IsInherited -AutoSize
+
+@@ l3_smb1
+title: SMB 1.0 & Signing Audit
+cat: Security & Defender
+lvl: L3
+admin: yes
+icon: 🧟
+desc: Shows whether insecure SMB 1.0 is enabled and whether SMB signing is required.
+use: SMB 1.0 should be off everywhere. It was the entry point for WannaCry.
+tags: smb1, signing, wannacry, hardening
+script:
+Get-SmbServerConfiguration | Format-List EnableSMB1Protocol, EnableSMB2Protocol, RequireSecuritySignature, EncryptData
+Get-SmbConnection -ErrorAction SilentlyContinue | Format-Table ServerName, ShareName, Dialect, Signed -AutoSize
+
+@@ l3_rds_logoff
+title: Sign Out a User Session
+cat: Windows Server & AD
+lvl: L3
+risk: danger
+admin: yes
+icon: 🚪
+desc: Signs out one session by its ID. Unsaved work in that session is lost.
+use: For stuck Remote Desktop sessions. Take the ID from "Active RDP & User Sessions".
+tags: rdp, session, logoff, stuck
+param: SessionId | Session ID |
+script:
+logoff.exe $SessionId /v
+
+@@ l3_server_health
+title: Health Check for Several Servers
+cat: Windows Server & AD
+lvl: L3
+icon: 🩺
+desc: Checks uptime, CPU, RAM and lowest free disk on a list of servers.
+use: Morning check. Needs admin rights and WinRM on each server.
+tags: servers, health, monitoring, morning check
+param: Servers | Server names (comma separated) |
+script:
+foreach ($s in ($Servers -split '[,;\s]+' | Where-Object { $_ })) {
+    try {
+        $c = New-CimSession $s -OperationTimeoutSec 10 -ErrorAction Stop
+        $o = Get-CimInstance Win32_OperatingSystem -CimSession $c
+        $d = Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' -CimSession $c | Where-Object Size | Sort-Object { $_.FreeSpace / $_.Size } | Select-Object -First 1
+        [PSCustomObject]@{ Server = $s; Status = 'Online'; 'Up (days)' = [int]((Get-Date) - $o.LastBootUpTime).TotalDays; 'CPU %' = (Get-CimInstance Win32_Processor -CimSession $c | Measure-Object LoadPercentage -Average).Average; 'RAM %' = [int](100 - $o.FreePhysicalMemory / $o.TotalVisibleMemorySize * 100); 'Lowest disk' = "$($d.DeviceID) $([int]($d.FreeSpace / $d.Size * 100))% free" }
+        Remove-CimSession $c
+    } catch { [PSCustomObject]@{ Server = $s; Status = "FAILED: $($_.Exception.Message)"; 'Up (days)' = $null; 'CPU %' = $null; 'RAM %' = $null; 'Lowest disk' = $null } }
+}
+
+@@ l3_backup_status
+title: Windows Server Backup Status
+cat: Windows Server & AD
+lvl: L3
+admin: yes
+needs: WindowsServerBackup
+icon: 📼
+desc: Shows the last successful backup, last result and next scheduled run.
+use: Daily check. A backup only counts once a restore has been tested.
+tags: backup, wbadmin, restore
+script:
+Get-WBSummary | Format-List LastSuccessfulBackupTime, LastBackupTime, LastBackupResultHR, LastBackupResultDetailedHR, NextBackupTime, NumberOfVersions
+
+@@ l3_vss
+title: Shadow Copy Writers (VSS)
+cat: Windows Server & AD
+lvl: L3
+admin: yes
+icon: 📸
+desc: Lists shadow copy writers with their state and last error, and existing shadow copies.
+use: Backups fail when a writer is "Failed". Restart the service that owns it or reboot.
+tags: vss, shadow copy, backup, writer
+script:
+vssadmin list writers
+vssadmin list shadows
+
+@@ l3_hyperv_vms
+title: Hyper-V Virtual Machines
+cat: Virtualization & Cluster
+lvl: L3
+admin: yes
+needs: Hyper-V
+icon: 📦
+desc: Lists virtual machines with state, CPU, memory, uptime and replication health.
+use: Overview of a Hyper-V host before maintenance.
+tags: hyper-v, vm, virtual machine
+script:
+Get-VM | Format-Table Name, State, CPUUsage, @{N='RAM (GB)';E={[math]::Round($_.MemoryAssigned / 1GB, 1)}}, Uptime, Status, ReplicationHealth -AutoSize
+
+@@ l3_hyperv_checkpoints
+title: Hyper-V Checkpoints & Age
+cat: Virtualization & Cluster
+lvl: L3
+admin: yes
+needs: Hyper-V
+icon: 📍
+desc: Lists all VM checkpoints with creation date.
+use: Old checkpoints grow until the disk is full. Remove them in Hyper-V Manager, never by deleting files.
+tags: hyper-v, checkpoint, snapshot, avhdx
+script:
+$c = Get-VM | Get-VMCheckpoint
+if ($c) { $c | Sort-Object CreationTime | Format-Table VMName, Name, CheckpointType, CreationTime -AutoSize } else { Write-Host 'No checkpoints exist.' }
+
+@@ l3_cluster
+title: Failover Cluster Health
+cat: Virtualization & Cluster
+lvl: L3
+admin: yes
+needs: FailoverClusters
+icon: 🧿
+desc: Shows cluster nodes, roles, quorum and shared volumes.
+use: All nodes should be "Up" and all roles "Online" before patching a node.
+tags: cluster, failover, quorum, csv
+script:
+Get-ClusterNode | Format-Table Name, State, NodeWeight -AutoSize
+Get-ClusterGroup | Format-Table Name, OwnerNode, State -AutoSize
+Get-ClusterQuorum | Format-List QuorumResource, QuorumType
+Get-ClusterSharedVolume -ErrorAction SilentlyContinue | Format-Table Name, OwnerNode, State -AutoSize
+
+@@ l3_cert_expiry
+title: Certificates Expiring Soon
+cat: Security & Defender
+lvl: L3
+icon: 📜
+desc: Lists computer certificates that have expired or will expire within the given days.
+use: Run monthly on web, RDP and Exchange servers to prevent outages.
+tags: certificate, ssl, expiry, tls
+param: Days | Days ahead | 60
+script:
+$c = Get-ChildItem Cert:\LocalMachine\My | Where-Object { $_.NotAfter -lt (Get-Date).AddDays([int]$Days) } | Sort-Object NotAfter
+if ($c) { $c | Format-Table NotAfter, Subject, Issuer, Thumbprint -AutoSize } else { Write-Host "No computer certificate expires within $Days days." }
+
+@@ l3_ssl_check
+title: Check a Website's TLS Certificate
+cat: Security & Defender
+lvl: L3
+icon: 🔐
+desc: Connects to a server and shows its certificate, expiry date and TLS version.
+use: Confirms a renewed certificate is really live, also on internal servers.
+tags: ssl, tls, certificate, https
+param: HostName | Host name | www.microsoft.com
+param: Port | Port | 443
+script:
+$t = New-Object Net.Sockets.TcpClient($HostName, [int]$Port)
+try {
+    $s = New-Object Net.Security.SslStream($t.GetStream(), $false, { $true })
+    $s.AuthenticateAsClient($HostName, $null, [Security.Authentication.SslProtocols]::Tls12, $false)
+    $c = New-Object Security.Cryptography.X509Certificates.X509Certificate2 $s.RemoteCertificate
+    [PSCustomObject]@{ Subject = $c.Subject; Issuer = $c.Issuer; ValidFrom = $c.NotBefore; Expires = $c.NotAfter; DaysLeft = [int]($c.NotAfter - (Get-Date)).TotalDays; Protocol = $s.SslProtocol; ChainTrusted = $c.Verify() } | Format-List
+} finally { $t.Close() }
+
+@@ l3_firewall_rule
+title: Open an Inbound Firewall Port
+cat: Security & Defender
+lvl: L3
+risk: danger
+admin: yes
+icon: 🧱
+desc: Creates an inbound allow rule for one TCP port on Domain and Private networks.
+use: Get approval first. Public networks stay blocked. Remove the rule when it is no longer needed.
+tags: firewall, port, rule, allow
+param: Port | TCP port |
+param: RuleName | Rule name | Zen Command - custom rule
+script:
+New-NetFirewallRule -DisplayName $RuleName -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Profile Domain, Private | Format-List DisplayName, Enabled, Profile, Direction, Action
+
+@@ l3_firewall_inbound
+title: Active Inbound Allow Rules
+cat: Security & Defender
+lvl: L3
+admin: yes
+icon: 🧯
+desc: Lists enabled inbound allow rules that are not part of a built-in Windows group.
+use: Review for rules left behind by old software or tests.
+tags: firewall, inbound, rules, audit
+script:
+Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True | Where-Object { -not $_.Group } | Select-Object DisplayName, Profile, @{N='Port';E={($_ | Get-NetFirewallPortFilter).LocalPort -join ','}} | Sort-Object DisplayName | Format-Table -AutoSize
+
+@@ l3_audit_policy
+title: Audit Policy Settings
+cat: Security & Defender
+lvl: L3
+admin: yes
+icon: 🔬
+desc: Shows which security events Windows records.
+use: Check this when expected events such as 4625 or 4740 are missing from the Security log.
+tags: auditpol, audit, security log
+script:
+auditpol /get /category:*
+
+@@ l3_autoruns
+title: Persistence Check (autostart points)
+cat: Security & Defender
+lvl: L3
+admin: yes
+icon: 🦂
+desc: Lists Run keys, non-Microsoft scheduled tasks and WMI event consumers.
+use: Quick malware check. Look for random names, scripts in user folders or encoded commands.
+tags: persistence, malware, run key, scheduled task, incident
+script:
+Write-Host '--- Run keys ---'
+foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce') {
+    if (Test-Path $k) { $i = Get-Item $k; $i.GetValueNames() | ForEach-Object { Write-Host "$k  $_ = $($i.GetValue($_))" } }
+}
+Write-Host "`n--- Scheduled tasks outside \Microsoft ---"
+Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\Microsoft\*' -and $_.State -ne 'Disabled' } | Select-Object TaskName, State, @{N='Runs';E={($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join '; '}} | Format-Table -Wrap
+Write-Host '--- WMI event consumers ---'
+Get-CimInstance -Namespace root\subscription -ClassName __EventConsumer -ErrorAction SilentlyContinue | Format-Table Name, CimClass -AutoSize
+
+@@ l3_established
+title: Active Outbound Connections by Process
+cat: Security & Defender
+lvl: L3
+icon: 📡
+desc: Lists connections to public addresses with the process and its path.
+use: Incident triage. Check unknown programs that talk to unknown addresses.
+tags: connections, outbound, incident, netstat
+script:
+Get-NetTCPConnection -State Established | Where-Object { $_.RemoteAddress -notmatch '^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1|fe80)' } | ForEach-Object {
+    $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue
+    [PSCustomObject]@{ Process = $p.ProcessName; PID = $_.OwningProcess; Remote = "$($_.RemoteAddress):$($_.RemotePort)"; Path = $p.Path }
+} | Sort-Object Process | Format-Table -AutoSize
+
+@@ l3_packet_capture
+title: Packet Capture (60 seconds)
+cat: Network & Connectivity
+lvl: L3
+admin: yes
+icon: 🎣
+desc: Records network traffic for 60 seconds with the built-in pktmon and saves a Wireshark file.
+use: Reproduce the fault while it runs. Captures can contain private data, so handle the file with care.
+tags: pktmon, wireshark, capture, pcap
+param: Folder | Save to folder | C:\Temp
+script:
+New-Item -ItemType Directory $Folder -Force | Out-Null
+$f = Join-Path $Folder "capture_$(Get-Date -Format yyyyMMdd_HHmmss)"
+pktmon start --etw -f "$f.etl"
+Write-Host 'Capturing for 60 seconds. Reproduce the problem now...'
+try { Start-Sleep 60 } finally { pktmon stop }
+pktmon etl2pcap "$f.etl" -o "$f.pcapng"
+if ($LASTEXITCODE) { pktmon pcapng "$f.etl" -o "$f.pcapng" }
+Write-Host "Saved to $f.pcapng"
+
+@@ l3_mtu
+title: Find the Largest Working MTU
+cat: Network & Connectivity
+lvl: L3
+icon: 📏
+desc: Tests packet sizes with "do not fragment" set and reports the largest that passes.
+use: For VPN links where ping works but file copies or websites hang. Normal is 1500.
+tags: mtu, vpn, fragment, mss
+param: Target | Host name or IP | 8.8.8.8
+script:
+$lo = 1000; $hi = 1472; $ok = 0
+$ping = New-Object Net.NetworkInformation.Ping; $opt = New-Object Net.NetworkInformation.PingOptions(64, $true)
+while ($lo -le $hi) {
+    $mid = [int][math]::Floor(($lo + $hi) / 2)
+    $r = $ping.Send($Target, 1500, (New-Object byte[] $mid), $opt)
+    if ($r.Status -eq 'Success') { $ok = $mid; $lo = $mid + 1 } else { $hi = $mid - 1 }
+}
+if ($ok) { Write-Host "Largest payload: $ok bytes  ->  MTU $($ok + 28)" } else { Write-Host 'No reply. The host may block ping or large ping packets.' }
+
+@@ l3_subnet_scan
+title: Find Live Hosts in My Subnet (/24)
+cat: Network & Connectivity
+lvl: L3
+icon: 🛰️
+desc: Pings all 254 addresses of the current /24 network and lists the ones that answer.
+use: Only on networks you manage. Finds free addresses and unknown devices; some hosts ignore ping.
+tags: scan, subnet, ping sweep, hosts
+script:
+$ip = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address.IPAddress
+if (-not $ip) { Write-Host 'No active network with a gateway.'; return }
+$net = $ip -replace '\.\d+$', ''
+Write-Host "Scanning $net.0/24 ..."
+$jobs = 1..254 | ForEach-Object { [PSCustomObject]@{ IP = "$net.$_"; Task = (New-Object Net.NetworkInformation.Ping).SendPingAsync("$net.$_", 1000) } }
+$jobs | ForEach-Object { try { $_.Task.Wait() } catch {} }
+$nb = @{}; Get-NetNeighbor -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { $nb[$_.IPAddress] = $_.LinkLayerAddress }
+$live = $jobs | Where-Object { $_.Task.Status -eq 'RanToCompletion' -and $_.Task.Result.Status -eq 'Success' }
+$live | ForEach-Object { [PSCustomObject]@{ IP = $_.IP; MAC = $nb[$_.IP]; 'ms' = $_.Task.Result.RoundtripTime } } | Format-Table -AutoSize
+Write-Host "$(@($live).Count) host(s) answered."
+
+@@ l3_unquoted_paths
+title: Unquoted Service Paths
+cat: Security & Defender
+lvl: L3
+icon: 🪤
+desc: Finds services whose program path has spaces but no quotes.
+use: A known privilege escalation weakness. Fix by adding quotes to ImagePath in the registry.
+tags: unquoted, service, hardening, vulnerability
+script:
+$s = Get-CimInstance Win32_Service | Where-Object { $_.PathName -and $_.PathName -notmatch '^"' -and ($_.PathName -replace '\.exe.*$', '.exe') -match ' ' -and $_.PathName -notmatch '^[A-Za-z]:\\Windows\\' }
+if ($s) { $s | Format-Table Name, StartName, PathName -Wrap } else { Write-Host 'No unquoted service paths found.' }
+
+@@ l3_scheduled_failed
+title: Failed Scheduled Tasks
+cat: Automation & PowerShell
+lvl: L3
+icon: 📛
+desc: Lists non-Microsoft scheduled tasks whose last run did not return 0.
+use: Finds silent failures of backups and scripts. 267009 means running, 267011 means never run.
+tags: scheduled task, failed, last result
+script:
+$t = Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\Microsoft\*' -and $_.State -ne 'Disabled' } | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue | Where-Object LastTaskResult -ne 0
+if ($t) { $t | Format-Table TaskName, LastRunTime, LastTaskResult, NextRunTime -AutoSize } else { Write-Host 'All active tasks finished with result 0.' }
+
+@@ l3_ps_modules
+title: Installed PowerShell Modules
+cat: Automation & PowerShell
+lvl: L3
+icon: 🧩
+desc: Lists the PowerShell version, execution policy and installed gallery modules.
+use: Check requirements before running a script from someone else.
+tags: powershell, module, version, execution policy
+script:
+Write-Host "PowerShell $($PSVersionTable.PSVersion)"
+Get-ExecutionPolicy -List | Format-Table -AutoSize
+Get-Module -ListAvailable | Where-Object { $_.ModuleBase -notlike "$env:windir*" } | Sort-Object Name | Format-Table Name, Version, ModuleBase -AutoSize
+
+@@ l3_winrm_enable
+title: Enable PowerShell Remoting
+cat: Automation & PowerShell
+lvl: L3
+risk: danger
+admin: yes
+icon: 📶
+desc: Turns on WinRM and its firewall rules so the PC can be managed remotely.
+use: Needed for the Remote PC commands. On a domain, prefer enabling it with Group Policy.
+tags: winrm, psremoting, remote management
+script:
+Enable-PSRemoting -Force
+Test-WSMan | Format-List ProductVendor, ProductVersion
+
+@@ l3_run_remote
+title: Run a Command on Several PCs
+cat: Automation & PowerShell
+lvl: L3
+risk: danger
+icon: 🎯
+desc: Runs one PowerShell command on every computer in a list and shows the results.
+use: Test on one PC first. Needs admin rights and WinRM on each target.
+tags: invoke-command, remote, bulk, fleet
+param: Computers | Computer names (comma separated) |
+param: Command | PowerShell command | Get-Service Spooler
+script:
+Invoke-Command -ComputerName ($Computers -split '[,;\s]+' | Where-Object { $_ }) -ScriptBlock ([scriptblock]::Create($Command)) | Format-Table -AutoSize
+
+@@ l3_inventory_csv
+title: Export PC Inventory to CSV
+cat: Automation & PowerShell
+lvl: L3
+icon: 📊
+desc: Adds this PC's name, model, serial, CPU, RAM, disk and Windows version as one row to a CSV file.
+use: Run on each PC from the same USB stick to build an asset list.
+tags: inventory, csv, asset, export
+param: File | CSV file | ..\logs\inventory.csv
+script:
+$c = Get-CimInstance Win32_ComputerSystem; $o = Get-CimInstance Win32_OperatingSystem; $b = Get-CimInstance Win32_BIOS
+$row = [PSCustomObject]@{ Date = Get-Date -Format 'yyyy-MM-dd HH:mm'; Computer = $c.Name; User = $c.UserName; Maker = $c.Manufacturer; Model = $c.Model; Serial = $b.SerialNumber; CPU = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim(); RAM_GB = [math]::Round($c.TotalPhysicalMemory / 1GB); Disk_GB = [math]::Round((Get-CimInstance Win32_DiskDrive | Measure-Object Size -Sum).Sum / 1GB); Windows = $o.Caption; Build = $o.BuildNumber }
+$row | Export-Csv $File -Append -NoTypeInformation -Encoding UTF8
+$row | Format-List
+Write-Host "Added to $((Resolve-Path $File).Path)"
+
+@@ l3_software_deploy
+title: Silent Install from USB Folder
+cat: Automation & PowerShell
+lvl: L3
+risk: danger
+admin: yes
+icon: 🚚
+desc: Installs an MSI or EXE from the installers folder silently and shows the exit code.
+use: EXE switches differ by vendor: try /S, /silent or /quiet. Codes 0 and 3010 mean success (3010 = restart).
+tags: msi, exe, silent, deploy, install
+param: FileName | File in the installers folder |
+param: Switches | Silent switches for EXE | /S
+script:
+$f = Join-Path (Resolve-Path '..\installers') $FileName
+if (-not (Test-Path -LiteralPath $f)) { Write-Host "Not found: $f"; return }
+if ($f -like '*.msi') { $p = Start-Process msiexec.exe -ArgumentList "/i `"$f`" /qn /norestart" -Wait -PassThru } else { $p = Start-Process $f -ArgumentList $Switches -Wait -PassThru }
+Write-Host "Finished with exit code $($p.ExitCode)"
+
+@@ l3_m365_user
+title: Microsoft 365 User Overview
+cat: Microsoft 365 & Office
+lvl: L3
+mode: terminal
+needs: Microsoft.Graph.Users
+icon: 👤
+desc: Shows account state, last password change and assigned licences of a cloud user.
+use: Opens a Microsoft sign-in. Quick check for "can't sign in to Microsoft 365".
+tags: graph, entra, licence, user, m365
+param: Upn | User e-mail address |
+script:
+Connect-MgGraph -Scopes 'User.Read.All' -NoWelcome
+Get-MgUser -UserId $Upn -Property DisplayName, UserPrincipalName, AccountEnabled, LastPasswordChangeDateTime, OnPremisesSyncEnabled | Format-List DisplayName, UserPrincipalName, AccountEnabled, LastPasswordChangeDateTime, OnPremisesSyncEnabled
+Get-MgUserLicenseDetail -UserId $Upn | Format-Table SkuPartNumber -AutoSize
+
+@@ l3_m365_revoke
+title: Revoke Microsoft 365 Sessions
+cat: Microsoft 365 & Office
+lvl: L3
+risk: danger
+mode: terminal
+needs: Microsoft.Graph.Users.Actions
+icon: 🚨
+desc: Signs a user out of all Microsoft 365 apps and devices.
+use: Compromised account or leaver. Reset the password or disable the account first.
+tags: graph, revoke, compromised, leaver, sessions
+param: Upn | User e-mail address |
+script:
+Connect-MgGraph -Scopes 'User.RevokeSessions.All' -NoWelcome
+Revoke-MgUserSignInSession -UserId $Upn
+if ($?) { Write-Host "All sessions of $Upn were revoked. Some apps can take up to an hour." }
+
+@@ l3_exo_mailbox
+title: Exchange Online Mailbox Check
+cat: Microsoft 365 & Office
+lvl: L3
+mode: terminal
+needs: ExchangeOnlineManagement
+icon: 📮
+desc: Shows mailbox size, forwarding and inbox rules.
+use: Hidden forwarding or strange rules are a classic sign of a hacked mailbox.
+tags: exchange online, mailbox, forwarding, inbox rule, compromised
+param: Upn | Mailbox address |
+script:
+Connect-ExchangeOnline -ShowBanner:$false
+Get-Mailbox $Upn | Format-List DisplayName, RecipientTypeDetails, ForwardingAddress, ForwardingSmtpAddress, DeliverToMailboxAndForward, ProhibitSendReceiveQuota
+Get-MailboxStatistics $Upn | Format-List TotalItemSize, ItemCount, LastLogonTime
+Get-InboxRule -Mailbox $Upn -IncludeHidden | Format-Table Name, Enabled, ForwardTo, RedirectTo, DeleteMessage -AutoSize
+Disconnect-ExchangeOnline -Confirm:$false
+
+@@ l3_exo_trace
+title: Exchange Online Message Trace
+cat: Microsoft 365 & Office
+lvl: L3
+mode: terminal
+needs: ExchangeOnlineManagement
+icon: 🔭
+desc: Shows whether messages to a recipient were delivered, filtered or failed in the last 48 hours.
+use: For "I never got the e-mail". FilteredAsSpam means it is in quarantine or Junk.
+tags: exchange online, message trace, delivery, spam
+param: Recipient | Recipient address |
+script:
+Connect-ExchangeOnline -ShowBanner:$false
+Get-MessageTraceV2 -RecipientAddress $Recipient -StartDate (Get-Date).AddHours(-48) -EndDate (Get-Date) | Format-Table Received, SenderAddress, Subject, Status -AutoSize
+Disconnect-ExchangeOnline -Confirm:$false
+
+@@ l3_mdm_sync
+title: Force Intune Sync
+cat: Microsoft 365 & Office
+lvl: L3
+risk: change
+admin: yes
+icon: 📲
+desc: Starts the Intune (MDM) sync tasks on this device.
+use: Use when an app or policy has not arrived. Results can take 15 minutes.
+tags: intune, mdm, sync, policy
+script:
+$t = Get-ScheduledTask -TaskPath '\Microsoft\Windows\EnterpriseMgmt\*' -ErrorAction SilentlyContinue | Where-Object TaskName -like '*Schedule*'
+if ($t) { $t | Start-ScheduledTask; Write-Host "Started $(@($t).Count) sync task(s)." } else { Write-Host 'This device is not enrolled in Intune.' }
+
+@@ l3_event_top
+title: Most Frequent Errors (7 days)
+cat: System & Diagnostics
+lvl: L3
+icon: 📈
+desc: Groups System and Application errors by source and ID and counts them.
+use: Shows the recurring problem instead of single events. Research the top line first.
+tags: event log, errors, top, frequent
+script:
+Get-WinEvent -FilterHashtable @{LogName='System','Application'; Level=1,2; StartTime=(Get-Date).AddDays(-7)} -ErrorAction SilentlyContinue |
+    Group-Object ProviderName, Id | Sort-Object Count -Descending | Select-Object -First 15 Count, Name, @{N='Latest';E={($_.Group | Select-Object -First 1).TimeCreated}} | Format-Table -AutoSize
+
+@@ l3_log_export
+title: Collect Support Bundle (ZIP)
+cat: System & Diagnostics
+lvl: L3
+admin: yes
+icon: 🧳
+desc: Saves event logs, system info, network settings, drivers and installed updates as one ZIP in the logs folder.
+use: Attach to a vendor case. It contains names and addresses, so share it with care.
+tags: logs, export, bundle, escalation, vendor
+script:
+$n = "Support_$($env:COMPUTERNAME)_$(Get-Date -Format yyyyMMdd_HHmmss)"
+$d = Join-Path $env:TEMP $n; New-Item -ItemType Directory $d | Out-Null
+foreach ($l in 'System', 'Application') { wevtutil epl $l "$d\$l.evtx" }
+systeminfo > "$d\systeminfo.txt"; ipconfig /all > "$d\ipconfig.txt"; driverquery /v /fo csv > "$d\drivers.csv"
+Get-HotFix | Out-File "$d\hotfixes.txt"
+$out = Join-Path (Resolve-Path '..').Path "logs\$n.zip"
+Compress-Archive "$d\*" $out
+Remove-Item -LiteralPath $d -Recurse -Force
+Write-Host "Saved to $out"
+
+@@ l3_disk_latency
+title: Disk Latency per Volume
+cat: Performance
+lvl: L3
+icon: 🐢
+desc: Samples read and write latency and queue length for each volume five times.
+use: Sustained latency above 20 ms hurts databases and virtual machines.
+tags: disk, latency, iops, performance, sql
+script:
+1..5 | ForEach-Object {
+    Get-CimInstance Win32_PerfFormattedData_PerfDisk_LogicalDisk | Where-Object Name -match '^[A-Z]:$' | Select-Object @{N='Time';E={Get-Date -Format HH:mm:ss}}, Name, DiskReadsPersec, DiskWritesPersec, AvgDiskSecPerRead, AvgDiskSecPerWrite, CurrentDiskQueueLength
+    Start-Sleep 1
+} | Format-Table -AutoSize
+
+@@ l3_bcd
+title: Boot Configuration (bcdedit)
+cat: Repair & Maintenance
+lvl: L3
+admin: yes
+icon: 🥾
+desc: Shows the boot loader entries. Read-only.
+use: Check boot paths and safe mode flags after cloning a disk or a failed start.
+tags: bcdedit, boot, bootloader, safe mode
+script:
+bcdedit /enum
+
+@@ l3_winre
+title: Recovery Environment Status
+cat: Repair & Maintenance
+lvl: L3
+admin: yes
+icon: ⛑️
+desc: Shows whether Windows Recovery (WinRE) is enabled and where it is stored.
+use: Must be enabled for reset, BitLocker recovery and remote wipe to work.
+tags: winre, reagentc, recovery
+script:
+reagentc /info
+
+@@ l3_wmi_check
+title: WMI Repository Check
+cat: Repair & Maintenance
+lvl: L3
+admin: yes
+icon: 🧠
+desc: Checks whether the WMI database is consistent.
+use: Broken WMI causes failed inventory, monitoring and policies. Try winmgmt /salvagerepository if inconsistent.
+tags: wmi, winmgmt, repository, sccm
+script:
+winmgmt /verifyrepository
+
+@@ l3_tool_secpol
+title: Local Security Policy (secpol.msc)
+cat: Windows Tools & Settings
+lvl: L3
+admin: yes
+icon: 🛡️
+desc: Opens password, lockout, audit and user rights policies of this PC.
+use: Check user rights such as "Log on as a service". Not included in Windows Home.
+tags: secpol, security policy, user rights
+script:
+Start-Process secpol.msc
+
+@@ l3_tool_wf
+title: Advanced Firewall (wf.msc)
+cat: Windows Tools & Settings
+lvl: L3
+admin: yes
+icon: 🔥
+desc: Opens Windows Defender Firewall with Advanced Security.
+use: Create detailed rules, IPsec settings and view what is monitored.
+tags: wf.msc, firewall, advanced
+script:
+Start-Process wf.msc
+
+@@ l3_tool_perfmon
+title: Performance Monitor (perfmon)
+cat: Windows Tools & Settings
+lvl: L3
+icon: 📉
+desc: Opens Performance Monitor for live counters and long recordings.
+use: Record counters over hours to catch problems that come and go.
+tags: perfmon, counters, data collector
+script:
+Start-Process perfmon.exe
+
+@@ l3_tool_certlm
+title: Computer Certificates (certlm.msc)
+cat: Windows Tools & Settings
+lvl: L3
+admin: yes
+icon: 🏅
+desc: Opens the certificate store of the computer account.
+use: Manage server certificates for IIS, RDP and LDAPS.
+tags: certlm, certificate, computer, iis
+script:
+Start-Process certlm.msc

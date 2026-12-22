@@ -59,7 +59,7 @@ namespace ZenCommand.Services
             return list;
         }
 
-        public void SaveCustomButton(CommandItem item)
+        public bool SaveCustomButton(CommandItem item)
         {
             var list = LoadCustomButtons();
             // Check if already exists
@@ -75,29 +75,44 @@ namespace ZenCommand.Services
 
             try
             {
-                string json = _serializer.Serialize(list);
-                File.WriteAllText(_configPath, json);
-
-                // Also save script as .ps1 or .bat in scripts folder if requested
-                string safeName = string.Join("_", item.Title.Split(Path.GetInvalidFileNameChars()));
-                string ext = item.Interpreter.Equals("Batch", StringComparison.OrdinalIgnoreCase) ? ".bat" : ".ps1";
-                string scriptFilePath = Path.Combine(_scriptsDir, safeName + ext);
-                File.WriteAllText(scriptFilePath, item.Script);
-                item.SourceFilePath = scriptFilePath;
+                File.WriteAllText(_configPath, _serializer.Serialize(list));
+                // A copy in the scripts folder can also be run without Zen Command. The BOM keeps non-English text intact in PowerShell 5.
+                bool batch = "Batch".Equals(item.Interpreter, StringComparison.OrdinalIgnoreCase);
+                File.WriteAllText(GetScriptPath(item), item.Script, new System.Text.UTF8Encoding(!batch));
+                return true;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                AppInfo.Log("Could not save custom script: " + ex.Message);
+                return false;
+            }
         }
 
-        public void DeleteCustomButton(string id)
+        private string GetScriptPath(CommandItem item)
+        {
+            string safeName = string.Join("_", item.Title.Split(Path.GetInvalidFileNameChars()));
+            return Path.Combine(_scriptsDir, safeName + ("Batch".Equals(item.Interpreter, StringComparison.OrdinalIgnoreCase) ? ".bat" : ".ps1"));
+        }
+
+        /// <summary>The file in the scripts folder that belongs to a custom button or a discovered script.</summary>
+        public string GetScriptFile(CommandItem item)
+        {
+            return string.IsNullOrEmpty(item.SourceFilePath) ? GetScriptPath(item) : item.SourceFilePath;
+        }
+
+        public void DeleteScript(CommandItem item)
         {
             var list = LoadCustomButtons();
-            list.RemoveAll(c => c.Id == id);
-            try
-            {
-                string json = _serializer.Serialize(list);
-                File.WriteAllText(_configPath, json);
-            }
-            catch { }
+            if (list.RemoveAll(c => c.Id == item.Id) > 0) File.WriteAllText(_configPath, _serializer.Serialize(list));
+            string file = GetScriptFile(item);
+            if (File.Exists(file)) File.Delete(file);
+        }
+
+        // The first line of a script may describe it: "# desc: ..." or "REM desc: ...".
+        private static string GetSynopsis(string content)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(content, @"\A\uFEFF?(?:@echo off\s+)?(?:#|::|REM)\s*desc:\s*(.+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return m.Success ? m.Groups[1].Value.Trim() : null;
         }
 
         public List<CommandItem> DiscoverUsbScripts()
@@ -122,18 +137,18 @@ namespace ZenCommand.Services
                         string scriptContent = "";
                         try { scriptContent = File.ReadAllText(file); } catch { }
 
-                        bool requiresAdmin = scriptContent.IndexOf("Admin", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                              scriptContent.IndexOf("sfc", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                              scriptContent.IndexOf("dism", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                              scriptContent.IndexOf("gpupdate", StringComparison.OrdinalIgnoreCase) >= 0;
+                        // Whole words only: "dism" must not match "dismiss".
+                        bool requiresAdmin = System.Text.RegularExpressions.Regex.IsMatch(scriptContent,
+                            @"RunAsAdministrator|administrator privileges|\b(sfc|dism|gpupdate|Stop-Service|Start-Service|Restart-Service)\b",
+                            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
                         discovered.Add(new CommandItem
                         {
                             Id = "usb_" + fileName,
                             Title = title,
                             Category = "USB Custom Scripts",
-                            Description = string.Format("Direct script from USB: scripts\\{0}", Path.GetFileName(file)),
-                            Script = string.Format("& '{0}'", file.Replace("'", "''")),
+                            Description = GetSynopsis(scriptContent) ?? "Script file from the scripts folder: " + Path.GetFileName(file),
+                            Script = interpreter == "Batch" ? scriptContent : "& " + ScriptBuilder.Literal(file),
                             Interpreter = interpreter,
                             RequiresAdmin = requiresAdmin,
                             Icon = "📁",

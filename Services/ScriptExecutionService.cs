@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -11,111 +12,121 @@ namespace ZenCommand.Services
 {
     public class ExecutionOutputEventArgs : EventArgs
     {
-        public string Text { get; set; }
-        public bool IsError { get; set; }
-        public DateTime Timestamp { get; set; }
+        public string Text { get; private set; }
+        public bool IsError { get; private set; }
 
-        public ExecutionOutputEventArgs(string text, bool isError = false)
+        public ExecutionOutputEventArgs(string text, bool isError)
         {
             Text = text;
             IsError = isError;
-            Timestamp = DateTime.Now;
         }
     }
 
     public class ExecutionCompletedEventArgs : EventArgs
     {
-        public int ExitCode { get; set; }
-        public TimeSpan Duration { get; set; }
-        public bool WasCancelled { get; set; }
+        public int ExitCode { get; private set; }
+        public TimeSpan Duration { get; private set; }
+        public bool WasCancelled { get; private set; }
+        public bool HadErrors { get; private set; }
 
-        public ExecutionCompletedEventArgs(int exitCode, TimeSpan duration, bool wasCancelled = false)
+        public ExecutionCompletedEventArgs(int exitCode, TimeSpan duration, bool wasCancelled, bool hadErrors)
         {
             ExitCode = exitCode;
             Duration = duration;
             WasCancelled = wasCancelled;
+            HadErrors = hadErrors;
         }
     }
 
     public class ScriptExecutionService
     {
+        // CreateProcess accepts at most 32767 characters.
+        private const int MaxArguments = 32000;
+
         private Process _currentProcess;
         private readonly object _processLock = new object();
-        private bool _isCancelling = false;
+        private int _running;
+        private volatile bool _isCancelling;
 
         public event EventHandler<ExecutionOutputEventArgs> OutputReceived;
         public event EventHandler<ExecutionCompletedEventArgs> ExecutionCompleted;
 
-        private void RaiseOutputReceived(string text, bool isError = false)
-        {
-            var handler = OutputReceived;
-            if (handler != null)
-            {
-                handler(this, new ExecutionOutputEventArgs(text, isError));
-            }
-        }
-
-        private void RaiseExecutionCompleted(int exitCode, TimeSpan duration, bool wasCancelled = false)
-        {
-            var handler = ExecutionCompleted;
-            if (handler != null)
-            {
-                handler(this, new ExecutionCompletedEventArgs(exitCode, duration, wasCancelled));
-            }
-        }
-
         public bool IsRunning
+        {
+            get { return _running != 0; }
+        }
+
+        private static string WorkingDirectory
         {
             get
             {
-                lock (_processLock)
-                {
-                    return _currentProcess != null && !_currentProcess.HasExited;
-                }
+                string appDir = AppDomain.CurrentDomain.BaseDirectory;
+                string scriptsDir = Path.Combine(appDir, "scripts");
+                return Directory.Exists(scriptsDir) ? scriptsDir : appDir;
             }
         }
 
-        public async Task ExecuteCommandAsync(CommandItem command)
+        private void RaiseOutput(string text, bool isError)
         {
-            if (IsRunning)
+            var handler = OutputReceived;
+            if (handler != null) handler(this, new ExecutionOutputEventArgs(text, isError));
+        }
+
+        private static bool IsBatch(CommandItem command)
+        {
+            return "Batch".Equals(command.Interpreter, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Batch code can have several lines, which cmd /c cannot take, so it runs from a file.
+        private static string GetBatchFile(CommandItem command)
+        {
+            if (!string.IsNullOrEmpty(command.SourceFilePath) && File.Exists(command.SourceFilePath)) return command.SourceFilePath;
+            string dir = Path.Combine(Path.GetTempPath(), "ZenCommand");
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, Guid.NewGuid().ToString("N") + ".cmd");
+            File.WriteAllText(path, command.Script.Replace("\r", "").Replace("\n", "\r\n"), new UTF8Encoding(false));
+            return path;
+        }
+
+        public static string BuildEmbeddedArguments(CommandItem command, IDictionary<string, string> values)
+        {
+            string script = ScriptBuilder.WithModuleCheck(command, ScriptBuilder.WithParameters(command, values));
+            string wrapped =
+                "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; $ProgressPreference = 'SilentlyContinue'; " +
+                "try { $Host.UI.RawUI.BufferSize = New-Object System.Management.Automation.Host.Size(160, 3000) } catch {}; " +
+                "& {\r\n" + script + "\r\n}; if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 0";
+            return "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command " + ScriptBuilder.QuoteArgument(wrapped);
+        }
+
+        public async Task ExecuteCommandAsync(CommandItem command, IDictionary<string, string> values)
+        {
+            if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
             {
-                RaiseOutputReceived("[Zen Command] A command is already executing. Please wait or cancel it first.", true);
+                RaiseOutput("[Zen Command] A command is already running. Wait for it or press STOP first.", true);
                 return;
             }
 
             _isCancelling = false;
             var stopwatch = Stopwatch.StartNew();
-
-            string appDir = AppDomain.CurrentDomain.BaseDirectory;
-            string scriptsDir = Path.Combine(appDir, "scripts");
+            int exitCode = -99;
+            bool hadErrors = false;
 
             await Task.Run(() =>
             {
-                Process proc = null;
                 try
                 {
-                    string fileName;
-                    string arguments;
-
-                    if (command.Interpreter.Equals("Batch", StringComparison.OrdinalIgnoreCase))
-                    {
-                        fileName = "cmd.exe";
-                        // Wrap script execution in cmd
-                        arguments = string.Format("/c \"{0}\"", command.Script);
-                    }
-                    else
-                    {
-                        fileName = "powershell.exe";
-                        // Use bypass execution policy, UTF8 output, and script block
-                        string encodedCommand = command.Script;
-                        arguments = string.Format("-NoProfile -ExecutionPolicy Bypass -Command \"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; & {{ {0} }}\"", encodedCommand);
-                    }
+                    bool batch = IsBatch(command);
+                    string arguments = batch
+                        ? "/d /s /c \"chcp 65001 >nul & \"" + GetBatchFile(command) + "\"\""
+                        : BuildEmbeddedArguments(command, values);
+                    if (arguments.Length > MaxArguments)
+                        throw new InvalidOperationException("The script is too long to run directly. Save it as a .ps1 file in the scripts folder instead.");
 
                     var psi = new ProcessStartInfo
                     {
-                        FileName = fileName,
+                        FileName = batch ? "cmd.exe" : "powershell.exe",
                         Arguments = arguments,
-                        WorkingDirectory = Directory.Exists(scriptsDir) ? scriptsDir : appDir,
+                        WorkingDirectory = WorkingDirectory,
                         UseShellExecute = false,
                         RedirectStandardOutput = true,
                         RedirectStandardError = true,
@@ -124,133 +135,101 @@ namespace ZenCommand.Services
                         StandardErrorEncoding = Encoding.UTF8
                     };
 
-                    proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
-
-                    proc.OutputDataReceived += (s, e) =>
+                    using (var proc = new Process { StartInfo = psi })
                     {
-                        if (e.Data != null)
+                        // Some tools (sfc) write UTF-16, which arrives with NUL characters in between.
+                        proc.OutputDataReceived += (s, e) => { if (e.Data != null) RaiseOutput(Clean(e.Data), false); };
+                        proc.ErrorDataReceived += (s, e) =>
                         {
-                            RaiseOutputReceived(e.Data, false);
-                        }
-                    };
-
-                    proc.ErrorDataReceived += (s, e) =>
-                    {
-                        if (e.Data != null)
-                        {
-                            RaiseOutputReceived(e.Data, true);
-                        }
-                    };
-
-                    lock (_processLock)
-                    {
-                        _currentProcess = proc;
+                            if (e.Data == null) return;
+                            if (e.Data.Trim().Length > 0) hadErrors = true;
+                            RaiseOutput(Clean(e.Data), true);
+                        };
+                        proc.Start();
+                        lock (_processLock) { _currentProcess = proc; }
+                        proc.BeginOutputReadLine();
+                        proc.BeginErrorReadLine();
+                        proc.WaitForExit();
+                        exitCode = proc.ExitCode;
+                        lock (_processLock) { _currentProcess = null; }
                     }
-
-                    RaiseOutputReceived(string.Format("▶ [{0}] Starting: {1} ({2})", DateTime.Now.ToString("HH:mm:ss"), command.Title, command.Interpreter));
-
-                    proc.Start();
-                    proc.BeginOutputReadLine();
-                    proc.BeginErrorReadLine();
-
-                    proc.WaitForExit();
-
-                    stopwatch.Stop();
-                    int exitCode = _isCancelling ? -1 : proc.ExitCode;
-
-                    RaiseExecutionCompleted(exitCode, stopwatch.Elapsed, _isCancelling);
                 }
                 catch (Exception ex)
                 {
-                    stopwatch.Stop();
-                    RaiseOutputReceived("Execution Exception: " + ex.Message, true);
-                    RaiseExecutionCompleted(-99, stopwatch.Elapsed, false);
+                    hadErrors = true;
+                    RaiseOutput("Could not run the command: " + ex.Message, true);
                 }
                 finally
                 {
-                    lock (_processLock)
-                    {
-                        if (_currentProcess != null)
-                        {
-                            _currentProcess.Dispose();
-                            _currentProcess = null;
-                        }
-                    }
+                    lock (_processLock) { _currentProcess = null; }
                 }
             });
+
+            _running = 0;
+            var handler = ExecutionCompleted;
+            if (handler != null) handler(this, new ExecutionCompletedEventArgs(exitCode, stopwatch.Elapsed, _isCancelling, hadErrors));
+        }
+
+        private static string Clean(string text)
+        {
+            return text.Replace("\0", "").Replace("\uFEFF", "");
         }
 
         public void CancelCurrent()
         {
             lock (_processLock)
             {
-                if (_currentProcess != null && !_currentProcess.HasExited)
+                if (_currentProcess == null) return;
+                try
                 {
+                    if (_currentProcess.HasExited) return;
                     _isCancelling = true;
-                    try
+                    using (Process.Start(new ProcessStartInfo
                     {
-                        // Kill process tree
-                        int pid = _currentProcess.Id;
-                        var killInfo = new ProcessStartInfo
-                        {
-                            FileName = "taskkill.exe",
-                            Arguments = string.Format("/F /T /PID {0}", pid),
-                            CreateNoWindow = true,
-                            UseShellExecute = false
-                        };
-                        var p = Process.Start(killInfo);
-                        if (p != null)
-                        {
-                            p.WaitForExit(2000);
-                        }
-                        RaiseOutputReceived("⏹ [Zen Command] Command execution aborted by user.", true);
-                    }
-                    catch (Exception ex)
-                    {
-                        RaiseOutputReceived("Failed to abort process: " + ex.Message, true);
-                    }
+                        FileName = "taskkill.exe",
+                        Arguments = "/F /T /PID " + _currentProcess.Id,
+                        CreateNoWindow = true,
+                        UseShellExecute = false
+                    })) { }
+                }
+                catch (Exception ex)
+                {
+                    RaiseOutput("Could not stop the command: " + ex.Message, true);
                 }
             }
         }
 
-        public void OpenInExternalTerminal(CommandItem command)
+        public static string BuildTerminalArguments(CommandItem command, IDictionary<string, string> values)
+        {
+            string script = ScriptBuilder.WithModuleCheck(command, ScriptBuilder.WithParameters(command, values));
+            // An elevated window starts in System32, so the folder is set explicitly.
+            string wrapped = "Set-Location -LiteralPath " + ScriptBuilder.Literal(WorkingDirectory) + "\r\n" +
+                "Write-Host " + ScriptBuilder.Literal("=== Zen Command: " + command.Title + " ===") + " -ForegroundColor Cyan\r\n" +
+                "& {\r\n" + script + "\r\n}";
+            return "-NoExit -NoProfile -ExecutionPolicy Bypass -Command " + ScriptBuilder.QuoteArgument(wrapped);
+        }
+
+        public bool OpenInExternalTerminal(CommandItem command, IDictionary<string, string> values)
         {
             try
             {
-                string appDir = AppDomain.CurrentDomain.BaseDirectory;
-                string scriptsDir = Path.Combine(appDir, "scripts");
-                string workDir = Directory.Exists(scriptsDir) ? scriptsDir : appDir;
-
-                ProcessStartInfo psi;
-                if (command.Interpreter.Equals("Batch", StringComparison.OrdinalIgnoreCase))
+                bool batch = IsBatch(command);
+                var psi = new ProcessStartInfo
                 {
-                    psi = new ProcessStartInfo
-                    {
-                        FileName = "cmd.exe",
-                        Arguments = string.Format("/k \"{0}\"", command.Script),
-                        WorkingDirectory = workDir,
-                        UseShellExecute = true,
-                        Verb = command.RequiresAdmin ? "runas" : ""
-                    };
-                }
-                else
-                {
-                    psi = new ProcessStartInfo
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = string.Format("-NoExit -ExecutionPolicy Bypass -Command \"Write-Host '=== Zen Command External Runner: {0} ===' -ForegroundColor Cyan; & {{ {1} }}\"", command.Title.Replace("'", "''"), command.Script),
-                        WorkingDirectory = workDir,
-                        UseShellExecute = true,
-                        Verb = command.RequiresAdmin ? "runas" : ""
-                    };
-                }
-
-                Process.Start(psi);
-                RaiseOutputReceived(string.Format("Launched external terminal for: {0}", command.Title));
+                    FileName = batch ? "cmd.exe" : "powershell.exe",
+                    Arguments = batch ? "/d /s /k \"\"" + GetBatchFile(command) + "\"\"" : BuildTerminalArguments(command, values),
+                    WorkingDirectory = WorkingDirectory,
+                    UseShellExecute = true,
+                    Verb = command.RequiresAdmin ? "runas" : ""
+                };
+                using (Process.Start(psi)) { }
+                RaiseOutput("Opened in a separate window: " + command.Title, false);
+                return true;
             }
             catch (Exception ex)
             {
-                RaiseOutputReceived("Could not launch external terminal: " + ex.Message, true);
+                RaiseOutput("Could not open a separate window: " + ex.Message, true);
+                return false;
             }
         }
 
@@ -258,15 +237,12 @@ namespace ZenCommand.Services
         {
             try
             {
-                string exePath = Process.GetCurrentProcess().MainModule.FileName;
-                var psi = new ProcessStartInfo
+                using (Process.Start(new ProcessStartInfo
                 {
-                    FileName = exePath,
+                    FileName = Process.GetCurrentProcess().MainModule.FileName,
                     UseShellExecute = true,
                     Verb = "runas"
-                };
-
-                Process.Start(psi);
+                })) { }
                 Application.Current.Shutdown();
             }
             catch (Exception ex)

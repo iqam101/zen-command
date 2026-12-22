@@ -12,10 +12,14 @@ namespace ZenCommand.Services
     public class SettingsModel
     {
         public string ThemeKey { get; set; }
+        public List<string> Favorites { get; set; }
+        public List<string> Recent { get; set; }
 
         public SettingsModel()
         {
             ThemeKey = "cyber_green";
+            Favorites = new List<string>();
+            Recent = new List<string>();
         }
     }
 
@@ -26,6 +30,7 @@ namespace ZenCommand.Services
 
         public List<ThemeModel> AvailableThemes { get; private set; }
         public ThemeModel CurrentTheme { get; private set; }
+        public SettingsModel Settings { get; private set; }
 
         public ThemeService()
         {
@@ -161,40 +166,44 @@ namespace ZenCommand.Services
 
         public void LoadSettings()
         {
-            string themeKey = "cyber_green";
+            Settings = new SettingsModel();
             try
             {
                 if (File.Exists(_settingsPath))
                 {
-                    string json = File.ReadAllText(_settingsPath);
-                    var settings = _serializer.Deserialize<SettingsModel>(json);
-                    if (settings != null && !string.IsNullOrEmpty(settings.ThemeKey))
-                    {
-                        themeKey = settings.ThemeKey;
-                    }
+                    var loaded = _serializer.Deserialize<SettingsModel>(File.ReadAllText(_settingsPath));
+                    if (loaded != null) Settings = loaded;
                 }
             }
-            catch { }
+            catch (Exception ex) { AppInfo.Log("Could not read settings.json: " + ex.Message); }
 
-            SetTheme(themeKey);
+            if (Settings.Favorites == null) Settings.Favorites = new List<string>();
+            if (Settings.Recent == null) Settings.Recent = new List<string>();
+            SelectTheme(Settings.ThemeKey);
         }
 
         public void SetTheme(string key)
         {
-            var match = AvailableThemes.FirstOrDefault(t => t.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
-            CurrentTheme = match != null ? match : AvailableThemes[0];
-            ApplyThemeToApplication(CurrentTheme);
+            SelectTheme(key);
+            SaveSettings();
+        }
 
-            // Persist setting
+        // Applies a theme without saving it.
+        public void SelectTheme(string key)
+        {
+            CurrentTheme = AvailableThemes.FirstOrDefault(t => t.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) ?? AvailableThemes[0];
+            Settings.ThemeKey = CurrentTheme.Key;
+            ApplyThemeToApplication(CurrentTheme);
+        }
+
+        public void SaveSettings()
+        {
             try
             {
-                string dir = Path.GetDirectoryName(_settingsPath);
-                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-
-                var settings = new SettingsModel { ThemeKey = CurrentTheme.Key };
-                File.WriteAllText(_settingsPath, _serializer.Serialize(settings));
+                Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath));
+                File.WriteAllText(_settingsPath, _serializer.Serialize(Settings));
             }
-            catch { }
+            catch (Exception ex) { AppInfo.Log("Could not save settings.json: " + ex.Message); }
         }
 
         public void ApplyThemeToApplication(ThemeModel theme)
@@ -214,6 +223,8 @@ namespace ZenCommand.Services
             res["DynTextPrimary"] = theme.BrushTextPrimary;
             res["DynTextSecondary"] = theme.BrushTextSecondary;
             res["DynTextAccent"] = theme.BrushTextAccent;
+            // Retro 95 has a dark accent, which cannot be read on its black console.
+            res["DynTextTerminal"] = theme.Key == "retro_95" ? Brushes.Gainsboro : theme.BrushTextAccent;
 
             res["DynBtnBg"] = theme.BrushBtnBg;
             res["DynBtnFg"] = theme.BrushBtnFg;

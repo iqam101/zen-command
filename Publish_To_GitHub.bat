@@ -3,7 +3,7 @@ title Zen Command - GitHub Repository Publisher
 color 0A
 setlocal EnableDelayedExpansion
 
-set "REPO_DIR=C:\Users\NewGen\.gemini\antigravity\scratch\zen-command"
+set "REPO_DIR=%~dp0."
 set "GH_EXE=C:\Program Files\GitHub CLI\gh.exe"
 
 cls

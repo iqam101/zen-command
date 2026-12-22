@@ -1,0 +1,808 @@
+# ZEN COMMAND CATALOG - L1 HELPDESK
+# Format is documented in Catalog/README.md
+
+@@ l1_quick_triage
+title: Quick PC Triage (60-second check)
+cat: System & Diagnostics
+lvl: L1
+icon: 🚑
+desc: One report with uptime, RAM, disk space, pending reboot, network and the latest errors.
+use: Start every "my PC is slow / not working" ticket here, then paste the output into the ticket.
+tags: triage, first, health, slow, check, summary
+script:
+$os = Get-CimInstance Win32_OperatingSystem
+$up = (Get-Date) - $os.LastBootUpTime
+$cs = Get-CimInstance Win32_ComputerSystem
+$ram = [math]::Round(100 - ($os.FreePhysicalMemory / $os.TotalVisibleMemorySize * 100))
+Write-Host "PC        : $($cs.Name)  ($($cs.Manufacturer) $($cs.Model))"
+Write-Host "Windows   : $($os.Caption) build $($os.BuildNumber)"
+Write-Host "Uptime    : $($up.Days)d $($up.Hours)h  $(if ($up.Days -ge 7) {'<-- restart recommended'})"
+Write-Host "RAM in use: $ram%  $(if ($ram -ge 85) {'<-- high'})"
+Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
+    $free = if ($_.Size) { [math]::Round($_.FreeSpace / $_.Size * 100) } else { 0 }
+    Write-Host "Disk $($_.DeviceID)   : $([math]::Round($_.FreeSpace / 1GB)) GB free ($free%)  $(if ($free -lt 10) {'<-- low space'})"
+}
+$reboot = (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')
+Write-Host "Reboot due: $(if ($reboot) {'YES'} else {'No'})"
+$gw = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1).NextHop
+Write-Host "Gateway   : $gw  $(if ($gw -and (Test-Connection $gw -Count 1 -Quiet)) {'reachable'} else {'NOT reachable by ping'})"
+Write-Host "Internet  : $(if (Test-Connection 1.1.1.1 -Count 1 -Quiet) {'reachable'} else {'NOT reachable by ping'})"
+Write-Host "DNS       : $(if (Resolve-DnsName microsoft.com -ErrorAction SilentlyContinue) {'working'} else {'FAILED'})"
+Write-Host "`nLatest system errors (24h):"
+Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2; StartTime=(Get-Date).AddDays(-1)} -MaxEvents 5 -ErrorAction SilentlyContinue |
+    Select-Object TimeCreated, Id, ProviderName | Format-Table -AutoSize
+
+@@ l1_serial_number
+title: Serial Number & Asset Info
+cat: System & Diagnostics
+lvl: L1
+icon: 🏷️
+desc: Shows the maker, model, serial number / service tag and BIOS version.
+use: Needed for warranty checks, asset registers and vendor support calls.
+tags: serial, service tag, warranty, asset, model
+script:
+$b = Get-CimInstance Win32_BIOS; $c = Get-CimInstance Win32_ComputerSystem
+[PSCustomObject]@{ Computer = $c.Name; Maker = $c.Manufacturer; Model = $c.Model; SerialNumber = $b.SerialNumber; BIOS = $b.SMBIOSBIOSVersion } | Format-List
+
+@@ l1_pending_reboot
+title: Pending Reboot Check
+cat: System & Diagnostics
+lvl: L1
+icon: 🔁
+desc: Checks every common place Windows records that a restart is still needed.
+use: Run when updates or installs keep failing, or the user says "it already restarted".
+tags: reboot, restart, pending, update
+script:
+$checks = [ordered]@{
+    'Component servicing' = Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
+    'Windows Update'      = Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'
+    'File rename queue'   = [bool](Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue)
+}
+$checks.GetEnumerator() | ForEach-Object { [PSCustomObject]@{ Source = $_.Key; RebootPending = $_.Value } } | Format-Table -AutoSize
+if ($checks.Values -contains $true) { Write-Host 'A restart is pending.' } else { Write-Host 'No restart is pending.' }
+
+@@ l1_activation
+title: Windows Activation Status
+cat: System & Diagnostics
+lvl: L1
+icon: 🔐
+desc: Shows whether Windows is activated and when the licence expires.
+use: Use when the "Activate Windows" watermark appears or before handing over a PC.
+tags: activation, licence, license, slmgr, watermark
+script:
+cscript //nologo "$env:windir\System32\slmgr.vbs" /xpr
+cscript //nologo "$env:windir\System32\slmgr.vbs" /dli
+
+@@ l1_top_cpu
+title: Top 15 Processes by CPU
+cat: Performance
+lvl: L1
+icon: 🔥
+desc: Samples CPU for one second and lists the processes using the most right now.
+use: Use when the fan is loud or the PC feels slow, to see what is responsible.
+tags: cpu, slow, process, performance, fan
+script:
+$cores = [Environment]::ProcessorCount
+Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $_.Name -notin '_Total','Idle' } |
+    Sort-Object PercentProcessorTime -Descending | Select-Object -First 15 Name, IDProcess,
+        @{N='CPU %';E={[math]::Round($_.PercentProcessorTime / $cores, 1)}}, @{N='RAM (MB)';E={[math]::Round($_.WorkingSetPrivate / 1MB)}} | Format-Table -AutoSize
+
+@@ l1_top_ram
+title: Top 15 Apps by Memory
+cat: Performance
+lvl: L1
+icon: 🧠
+desc: Groups processes by app and totals their memory, so a browser shows as one line.
+use: Use when RAM is above 85% to see which app to close first.
+tags: ram, memory, slow, process, chrome
+script:
+Get-Process | Group-Object ProcessName | ForEach-Object {
+    [PSCustomObject]@{ App = $_.Name; Processes = $_.Count; 'RAM (MB)' = [math]::Round(($_.Group | Measure-Object WorkingSet64 -Sum).Sum / 1MB) }
+} | Sort-Object 'RAM (MB)' -Descending | Select-Object -First 15 | Format-Table -AutoSize
+
+@@ l1_startup_apps
+title: Startup Apps List
+cat: Performance
+lvl: L1
+icon: 🚀
+desc: Lists programs that start with Windows and where each one is registered.
+use: Use for slow sign-ins. Disable unneeded items in Task Manager > Startup.
+tags: startup, boot, slow, login, autorun
+script:
+Get-CimInstance Win32_StartupCommand | Select-Object Name, User, Location, Command | Format-Table -Wrap
+
+@@ l1_not_responding
+title: Find Frozen Apps
+cat: Performance
+lvl: L1
+icon: 🧊
+desc: Lists every windowed app that is currently not responding.
+use: Run while the user sees "(Not Responding)", then close the app with "Close a Frozen App".
+tags: hang, frozen, not responding, freeze
+script:
+$h = Get-Process | Where-Object { $_.MainWindowTitle -and -not $_.Responding }
+if ($h) { $h | Select-Object Id, ProcessName, MainWindowTitle | Format-Table -AutoSize } else { Write-Host 'All open apps are responding.' }
+
+@@ l1_kill_app
+title: Close a Frozen App
+cat: Performance
+lvl: L1
+risk: change
+icon: ❌
+desc: Force-closes all processes with the given name. Unsaved work in that app is lost.
+use: Use after Task Manager fails to close it. Enter the name without .exe, for example winword.
+tags: kill, end task, taskkill, frozen, stop process
+param: ProcessName | Process name (without .exe) | winword
+script:
+$ProcessName = $ProcessName -replace '\.exe$', ''
+$p = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue
+if ($p) { $p | Stop-Process -Force; Write-Host "Closed $(@($p).Count) process(es) named $ProcessName." } else { Write-Host "No process named '$ProcessName' is running." }
+
+@@ l1_ping_host
+title: Ping a Computer or Website
+cat: Network & Connectivity
+lvl: L1
+icon: 🏓
+desc: Sends four pings and shows response time and loss.
+use: First test for "I can't reach the server / printer / site". Some hosts block ping by design.
+tags: ping, reachability, latency
+param: Target | Host name or IP address | 8.8.8.8
+script:
+ping.exe -n 4 $Target
+
+@@ l1_nslookup
+title: DNS Lookup
+cat: Network & Connectivity
+lvl: L1
+icon: 🔎
+desc: Resolves a name with your current DNS server, then compares it with public DNS (1.1.1.1).
+use: If only the public lookup works, the problem is the local DNS server, not the internet.
+tags: dns, nslookup, resolve, name
+param: Name | Name to look up | microsoft.com
+script:
+Write-Host '--- Your DNS server ---'
+Resolve-DnsName $Name | Format-Table Name, Type, IPAddress, NameHost -AutoSize
+Write-Host '--- Cloudflare 1.1.1.1 ---'
+Resolve-DnsName $Name -Server 1.1.1.1 | Format-Table Name, Type, IPAddress, NameHost -AutoSize
+
+@@ l1_test_website
+title: Website Reachability Test
+cat: Network & Connectivity
+lvl: L1
+icon: 🌍
+desc: Opens a web address in the background and reports the HTTP status and load time.
+use: Separates "the site is down" from "this browser is broken".
+tags: website, http, https, url, down
+param: Url | Web address | https://www.microsoft.com
+script:
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+if ($Url -notmatch '^https?://') { $Url = "https://$Url" }
+$sw = [Diagnostics.Stopwatch]::StartNew()
+try {
+    $r = Invoke-WebRequest $Url -UseBasicParsing -TimeoutSec 20
+    Write-Host "OK - HTTP $($r.StatusCode) in $($sw.ElapsedMilliseconds) ms"
+} catch {
+    Write-Host "FAILED after $($sw.ElapsedMilliseconds) ms: $($_.Exception.Message)"
+}
+
+@@ l1_wifi_signal
+title: Wi-Fi Signal & Speed
+cat: Network & Connectivity
+lvl: L1
+icon: 📶
+desc: Shows the connected network, signal strength, channel, band and link speed.
+use: Below about 60% signal, move closer or use a cable before looking deeper.
+tags: wifi, signal, wireless, speed, channel
+script:
+netsh wlan show interfaces
+
+@@ l1_wifi_forget
+title: Forget a Wi-Fi Network
+cat: Network & Connectivity
+lvl: L1
+risk: change
+icon: 📴
+desc: Deletes the saved profile for one Wi-Fi network so it can be joined again from scratch.
+use: Fixes "can't connect to this network" after a Wi-Fi password change. Have the new password ready.
+tags: wifi, forget, profile, password changed
+param: Ssid | Wi-Fi name (SSID) |
+script:
+netsh wlan delete profile name="$Ssid"
+
+@@ l1_proxy_check
+title: Proxy Settings Check
+cat: Network & Connectivity
+lvl: L1
+icon: 🧭
+desc: Shows the user proxy, automatic script and the system (WinHTTP) proxy.
+use: Check this when only browsers or Office fail but ping works.
+tags: proxy, browser, winhttp, pac
+script:
+Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' | Select-Object ProxyEnable, ProxyServer, AutoConfigURL, ProxyOverride | Format-List
+netsh winhttp show proxy
+
+@@ l1_time_sync
+title: Fix Wrong Clock (Time Sync)
+cat: Repair & Maintenance
+lvl: L1
+risk: change
+admin: yes
+icon: 🕒
+desc: Starts the Windows Time service and forces a clock sync.
+use: A wrong clock causes sign-in failures, certificate warnings and MFA codes being rejected.
+tags: time, clock, ntp, w32tm, mfa, certificate
+script:
+Start-Service w32time -ErrorAction SilentlyContinue
+w32tm /resync /force
+w32tm /query /status
+
+@@ l1_audio_restart
+title: Fix No Sound (Restart Audio)
+cat: Repair & Maintenance
+lvl: L1
+risk: change
+admin: yes
+icon: 🔊
+desc: Restarts the Windows audio services and lists the sound devices and their status.
+use: Try this for "no sound" or a missing speaker icon before reinstalling drivers.
+tags: audio, sound, speaker, headset, microphone
+script:
+Restart-Service AudioEndpointBuilder -Force
+Start-Service Audiosrv
+Get-Service AudioEndpointBuilder, Audiosrv | Format-Table Name, Status -AutoSize
+Get-CimInstance Win32_SoundDevice | Format-Table Name, Status -AutoSize
+
+@@ l1_icon_cache
+title: Rebuild Icon & Thumbnail Cache
+cat: Repair & Maintenance
+lvl: L1
+risk: change
+icon: 🖼️
+desc: Deletes the icon and thumbnail cache and restarts Explorer. Open folder windows will close.
+use: Fixes blank, wrong or missing icons and thumbnails.
+tags: icon, thumbnail, cache, blank icons
+script:
+Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+Start-Sleep 1
+Remove-Item "$env:LOCALAPPDATA\Microsoft\Windows\Explorer\iconcache*.db", "$env:LOCALAPPDATA\Microsoft\Windows\Explorer\thumbcache*.db" -Force -ErrorAction SilentlyContinue
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }
+Write-Host 'Icon and thumbnail cache cleared.'
+
+@@ l1_store_reset
+title: Reset Microsoft Store Cache
+cat: Repair & Maintenance
+lvl: L1
+risk: change
+icon: 🛍️
+desc: Clears the Microsoft Store cache with wsreset. Installed apps are kept.
+use: Use when the Store will not open or app downloads are stuck.
+tags: store, wsreset, apps, download
+script:
+Start-Process wsreset.exe
+Write-Host 'wsreset started. The Store opens when it finishes.'
+
+@@ l1_teams_cache
+title: Clear Microsoft Teams Cache
+cat: Microsoft 365 & Office
+lvl: L1
+risk: change
+icon: 💬
+desc: Closes Teams (new and classic) and deletes its cache. Chats and files stay in the cloud.
+use: Fixes Teams not loading, missing images, old status or sign-in loops. The user signs in again.
+tags: teams, cache, stuck, sign in
+script:
+Get-Process ms-teams, Teams -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep 2
+$paths = "$env:LOCALAPPDATA\Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams", "$env:APPDATA\Microsoft\Teams\Cache", "$env:APPDATA\Microsoft\Teams\Code Cache", "$env:APPDATA\Microsoft\Teams\GPUCache", "$env:APPDATA\Microsoft\Teams\tmp"
+foreach ($p in $paths) { if (Test-Path $p) { Remove-Item "$p\*" -Recurse -Force -ErrorAction SilentlyContinue; Write-Host "Cleared $p" } }
+Write-Host 'Done. Start Teams again.'
+
+@@ l1_outlook_safe
+title: Start Outlook in Safe Mode
+cat: Microsoft 365 & Office
+lvl: L1
+icon: 📧
+desc: Opens classic Outlook without add-ins or custom toolbars.
+use: If Outlook works in safe mode, an add-in is the cause. Disable them under File > Options > Add-ins.
+tags: outlook, safe mode, add-in, crash, email
+script:
+Start-Process outlook.exe -ArgumentList '/safe'
+
+@@ l1_outlook_resetnav
+title: Reset Outlook Navigation Pane
+cat: Microsoft 365 & Office
+lvl: L1
+risk: change
+icon: 📨
+desc: Starts classic Outlook and rebuilds its navigation pane settings.
+use: Fixes "Cannot start Microsoft Outlook. Cannot open the Outlook window". Close Outlook first.
+tags: outlook, navpane, cannot start
+script:
+Start-Process outlook.exe -ArgumentList '/resetnavpane'
+
+@@ l1_office_info
+title: Office Version & Update Channel
+cat: Microsoft 365 & Office
+lvl: L1
+icon: 📄
+desc: Shows the installed Office product, version, bitness and update channel.
+use: Needed before checking for known issues or matching 32/64-bit add-ins.
+tags: office, version, 365, channel, bitness
+script:
+$c = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue
+if ($c) { $c | Select-Object ProductReleaseIds, VersionToReport, Platform, UpdateChannel | Format-List } else { Write-Host 'No Click-to-Run Office installation was found.' }
+
+@@ l1_office_repair
+title: Office Quick Repair
+cat: Microsoft 365 & Office
+lvl: L1
+risk: change
+admin: yes
+icon: 🛠️
+desc: Opens the Office repair window. Quick Repair works offline and takes a few minutes.
+use: Use when Word, Excel or Outlook crash or will not open. Ask the user to save and close Office first.
+tags: office, repair, word, excel, crash
+script:
+$exe = "$env:CommonProgramFiles\Microsoft Shared\ClickToRun\OfficeC2RClient.exe"
+$cfg = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue
+if ((Test-Path $exe) -and $cfg) {
+    Start-Process "$env:CommonProgramFiles\Microsoft Shared\ClickToRun\OfficeClickToRun.exe" -ArgumentList "scenario=Repair platform=$($cfg.Platform) culture=$($cfg.ClientCulture) RepairType=QuickRepair DisplayLevel=True"
+    Write-Host 'Office Quick Repair window opened.'
+} else { Write-Host 'No Click-to-Run Office installation was found.' }
+
+@@ l1_onedrive_reset
+title: Reset OneDrive Sync
+cat: Microsoft 365 & Office
+lvl: L1
+risk: change
+icon: ☁️
+desc: Resets the OneDrive client and starts it again. No files are deleted; it re-checks everything.
+use: Use when OneDrive is stuck on "Processing changes" or shows no icon.
+tags: onedrive, sync, stuck, reset
+script:
+$exe = "$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe", "$env:ProgramFiles\Microsoft OneDrive\OneDrive.exe", "${env:ProgramFiles(x86)}\Microsoft OneDrive\OneDrive.exe" | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($exe) { Start-Process $exe -ArgumentList '/reset'; Start-Sleep 5; Start-Process $exe; Write-Host "OneDrive reset: $exe" } else { Write-Host 'OneDrive is not installed for this user.' }
+
+@@ l1_browser_cache
+title: Clear Chrome & Edge Cache
+cat: Repair & Maintenance
+lvl: L1
+risk: change
+icon: 🧽
+desc: Closes Chrome and Edge and deletes cached files. Passwords, bookmarks and history are kept.
+use: Use when sites load wrongly or show old content. Ask the user to save open web forms first.
+tags: browser, chrome, edge, cache, website
+script:
+Get-Process chrome, msedge -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep 2
+foreach ($root in "$env:LOCALAPPDATA\Google\Chrome\User Data", "$env:LOCALAPPDATA\Microsoft\Edge\User Data") {
+    if (-not (Test-Path $root)) { continue }
+    Get-ChildItem $root -Directory | Where-Object { $_.Name -eq 'Default' -or $_.Name -like 'Profile *' } | ForEach-Object {
+        foreach ($c in 'Cache', 'Code Cache', 'GPUCache') { Remove-Item (Join-Path $_.FullName "$c\*") -Recurse -Force -ErrorAction SilentlyContinue }
+        Write-Host "Cleared $($_.FullName)"
+    }
+}
+
+@@ l1_printers
+title: List Printers & Status
+cat: Printers & Devices
+lvl: L1
+icon: 🖨️
+desc: Lists installed printers with status, driver, port and waiting jobs. Marks the default printer.
+use: Start here for any printing ticket. Check that the default printer and port are what you expect.
+tags: printer, list, default, port, driver
+script:
+$def = (Get-CimInstance Win32_Printer -Filter 'Default=TRUE').Name
+Get-Printer | Select-Object @{N='Default';E={if ($_.Name -eq $def) {'*'}}}, Name, PrinterStatus, JobCount, DriverName, PortName | Format-Table -AutoSize
+
+@@ l1_print_jobs
+title: Show Waiting Print Jobs
+cat: Printers & Devices
+lvl: L1
+icon: 📑
+desc: Lists every job waiting on every printer, with owner, pages and status.
+use: Shows which job is blocking the queue.
+tags: print, jobs, queue, stuck
+script:
+$j = Get-Printer | Get-PrintJob -ErrorAction SilentlyContinue
+if ($j) { $j | Format-Table PrinterName, Id, UserName, DocumentName, TotalPages, JobStatus -AutoSize } else { Write-Host 'No print jobs are waiting.' }
+
+@@ l1_set_default_printer
+title: Set Default Printer
+cat: Printers & Devices
+lvl: L1
+risk: change
+icon: ⭐
+desc: Makes the named printer the default for the current user.
+use: Use when documents go to the wrong printer. Copy the exact name from "List Printers & Status".
+tags: printer, default
+param: PrinterName | Printer name | Microsoft Print to PDF
+script:
+(New-Object -ComObject WScript.Network).SetDefaultPrinter($PrinterName)
+Write-Host "Default printer is now: $((Get-CimInstance Win32_Printer -Filter 'Default=TRUE').Name)"
+
+@@ l1_test_page
+title: Print a Test Page
+cat: Printers & Devices
+lvl: L1
+risk: change
+icon: 📃
+desc: Sends the standard Windows test page to the named printer.
+use: If the test page prints, the problem is the app or document, not the printer.
+tags: printer, test page
+param: PrinterName | Printer name |
+script:
+$p = Get-CimInstance Win32_Printer | Where-Object Name -eq $PrinterName
+if ($p) { $r = $p | Invoke-CimMethod -MethodName PrintTestPage; Write-Host "Test page sent (result $($r.ReturnValue), 0 = OK)." } else { Write-Host "Printer '$PrinterName' was not found." }
+
+@@ l1_add_network_printer
+title: Add a Shared Network Printer
+cat: Printers & Devices
+lvl: L1
+risk: change
+icon: ➕
+desc: Connects the current user to a printer shared from a print server.
+use: Enter the share path in the form \\server\printer.
+tags: printer, add, network, share, print server
+param: PrinterPath | Printer share path | \\server\printer
+script:
+Add-Printer -ConnectionName $PrinterPath
+Get-Printer -Name $PrinterPath | Format-List Name, DriverName, PortName, PrinterStatus
+
+@@ l1_mapped_drives
+title: List Mapped Network Drives
+cat: Storage & Disks
+lvl: L1
+icon: 🗂️
+desc: Lists mapped drives with their network path and connection status.
+use: Use when a user says "my S: drive is missing" or shows a red X.
+tags: mapped drive, network drive, net use, share
+script:
+net use
+
+@@ l1_map_drive
+title: Map a Network Drive
+cat: Storage & Disks
+lvl: L1
+risk: change
+icon: 🔗
+desc: Maps a share to a drive letter and reconnects it at every sign-in.
+use: Uses the signed-in user's own access. "Access denied" means a permission request is needed.
+tags: map drive, net use, share, network drive
+param: DriveLetter | Drive letter | S
+param: SharePath | Share path | \\server\share
+script:
+net use "$($DriveLetter.Trim(':'))`:" $SharePath /persistent:yes
+
+@@ l1_unmap_drive
+title: Disconnect a Mapped Drive
+cat: Storage & Disks
+lvl: L1
+risk: change
+icon: ✂️
+desc: Removes one mapped drive letter. Files on the server are not touched.
+use: Remove a broken mapping, then map it again.
+tags: unmap, disconnect, net use, drive
+param: DriveLetter | Drive letter | S
+script:
+net use "$($DriveLetter.Trim(':'))`:" /delete /y
+
+@@ l1_recycle_bin
+title: Empty Recycle Bin
+cat: Storage & Disks
+lvl: L1
+risk: danger
+icon: 🗑️
+desc: Permanently deletes everything in the current user's Recycle Bin.
+use: Quick space recovery. Ask the user first, because these files cannot be restored.
+tags: recycle bin, space, cleanup
+script:
+Clear-RecycleBin -Force -ErrorAction SilentlyContinue
+Write-Host 'Recycle Bin emptied.'
+
+@@ l1_disk_cleanup
+title: Disk Cleanup (cleanmgr)
+cat: Storage & Disks
+lvl: L1
+icon: 🧹
+desc: Opens the Windows Disk Cleanup tool.
+use: Lets you choose what to remove, including old Windows Update files.
+tags: cleanmgr, disk cleanup, space
+script:
+Start-Process cleanmgr.exe
+
+@@ l1_user_info
+title: Current User & Logon Server
+cat: Users & Accounts
+lvl: L1
+icon: 👤
+desc: Shows the signed-in user, domain, logon server, profile path and local admin status.
+use: Confirms who is really signed in and which domain controller handled the sign-in.
+tags: user, logon server, profile, domain
+script:
+$id = [Security.Principal.WindowsIdentity]::GetCurrent()
+[PSCustomObject]@{
+    User = $id.Name; SID = $id.User.Value; LogonServer = $env:LOGONSERVER; Profile = $env:USERPROFILE
+    RunningElevated = ([Security.Principal.WindowsPrincipal]$id).IsInRole('Administrators')
+} | Format-List
+
+@@ l1_domain_user
+title: Domain Account Check (locked / expired?)
+cat: Users & Accounts
+lvl: L1
+icon: 🔒
+desc: Shows whether a domain account is active, when the password expires and the group memberships.
+use: Works from any domain PC without extra tools. Look at "Account active" and "Password expires".
+tags: password, expired, locked, domain, net user, account
+param: UserName | User name | %USERNAME%
+script:
+net user $UserName /domain
+
+@@ l1_local_users
+title: Local Users & Administrators
+cat: Users & Accounts
+lvl: L1
+icon: 👥
+desc: Lists local accounts and the members of the local Administrators group.
+use: Check for unexpected admin accounts, or find out why an install asks for a password.
+tags: local users, administrators, admin rights
+script:
+Get-LocalUser | Format-Table Name, Enabled, LastLogon, PasswordExpires -AutoSize
+Write-Host '--- Members of Administrators ---'
+net localgroup ((New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544').Translate([Security.Principal.NTAccount]).Value.Split('\')[1])
+
+@@ l1_saved_credentials
+title: List Saved Credentials
+cat: Users & Accounts
+lvl: L1
+icon: 🗝️
+desc: Lists stored sign-ins by target name. Passwords are not shown.
+use: Old saved passwords cause repeated prompts and account lockouts after a password change.
+tags: cmdkey, credential, password prompt, lockout
+script:
+cmdkey /list
+
+@@ l1_lock
+title: Lock This PC
+cat: Users & Accounts
+lvl: L1
+icon: 🔏
+desc: Locks the screen immediately. Open programs keep running.
+use: Use when stepping away from a user's PC.
+tags: lock, screen
+script:
+rundll32.exe user32.dll,LockWorkStation
+
+@@ l1_restart_scheduled
+title: Restart PC in N Minutes
+cat: Repair & Maintenance
+lvl: L1
+risk: danger
+icon: ⏰
+desc: Warns the user and restarts the PC after the given delay. Unsaved work is lost.
+use: Gives the user time to save. Cancel it with "Cancel Scheduled Restart".
+tags: restart, reboot, shutdown, schedule
+param: Minutes | Minutes until restart | 5
+script:
+shutdown.exe /r /t ([int]$Minutes * 60) /c "IT Support: this PC will restart in $Minutes minute(s). Please save your work."
+Write-Host "Restart scheduled in $Minutes minute(s)."
+
+@@ l1_restart_cancel
+title: Cancel Scheduled Restart
+cat: Repair & Maintenance
+lvl: L1
+icon: 🛑
+desc: Cancels a restart or shutdown that has been scheduled.
+use: Use when the user needs more time.
+tags: cancel, abort, shutdown, restart
+script:
+shutdown.exe /a
+Write-Host 'Any scheduled restart was cancelled.'
+
+@@ l1_quick_scan
+title: Defender Quick Scan
+cat: Security & Defender
+lvl: L1
+admin: yes
+icon: 🦠
+desc: Updates Microsoft Defender signatures and runs a quick virus scan.
+use: Run after a suspicious link or attachment. Report any detection to security.
+tags: virus, malware, scan, defender
+script:
+Update-MpSignature -ErrorAction SilentlyContinue
+Start-MpScan -ScanType QuickScan
+Get-MpComputerStatus | Format-List QuickScanEndTime, AntivirusSignatureLastUpdated, RealTimeProtectionEnabled
+$t = Get-MpThreatDetection -ErrorAction SilentlyContinue
+if ($t) { $t | Select-Object InitialDetectionTime, ThreatID, Resources | Format-Table -Wrap } else { Write-Host 'No threats in the detection history.' }
+
+@@ l1_quick_assist
+title: Quick Assist (Remote Help)
+cat: Remote Support
+lvl: L1
+icon: 🆘
+desc: Opens Microsoft Quick Assist to view or control another user's screen with a code.
+use: Best option for users outside the office network. Both sides need internet access.
+tags: quick assist, remote, screen share, help
+script:
+Start-Process 'ms-quick-assist:'
+
+@@ l1_offer_ra
+title: Offer Remote Assistance (msra)
+cat: Remote Support
+lvl: L1
+icon: 🙋
+desc: Opens Windows Remote Assistance and offers help to a computer on the same network.
+use: The user must accept. Needs the "Offer Remote Assistance" policy on the target PC.
+tags: msra, remote assistance, offer
+param: ComputerName | Computer name |
+script:
+Start-Process msra.exe -ArgumentList '/offerra', $ComputerName
+
+@@ l1_rdp_connect
+title: Remote Desktop to a Computer
+cat: Remote Support
+lvl: L1
+icon: 🖥️
+desc: Opens Remote Desktop to the computer you enter.
+use: Signing in to a workstation this way locks the screen of the person using it.
+tags: rdp, mstsc, remote desktop, connect
+param: ComputerName | Computer name or IP |
+script:
+Start-Process mstsc.exe -ArgumentList "/v:$ComputerName"
+
+@@ l1_updates_history
+title: Recently Installed Updates
+cat: Updates & Patching
+lvl: L1
+icon: 📅
+desc: Lists the 15 most recent Windows updates with install dates.
+use: Answers "did something change?" when a problem started suddenly.
+tags: updates, kb, hotfix, patch, history
+script:
+Get-HotFix | Sort-Object InstalledOn -Descending -ErrorAction SilentlyContinue | Select-Object -First 15 HotFixID, Description, InstalledOn, InstalledBy | Format-Table -AutoSize
+
+@@ l1_updates_check
+title: Check for Windows Updates
+cat: Updates & Patching
+lvl: L1
+icon: 🔄
+desc: Asks Windows Update which updates are waiting. Nothing is installed.
+use: See what is missing before opening Settings. Can take a minute or two.
+tags: windows update, patch, missing, check
+script:
+$s = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher()
+Write-Host 'Searching...'
+$r = $s.Search('IsInstalled=0 and IsHidden=0').Updates
+if ($r.Count -eq 0) { Write-Host 'No updates are waiting.' } else { $r | ForEach-Object { [PSCustomObject]@{ 'Size (MB)' = [math]::Round($_.MaxDownloadSize / 1MB); Title = $_.Title } } | Format-Table -Wrap }
+
+@@ l1_app_updates
+title: List App Updates (winget)
+cat: Updates & Patching
+lvl: L1
+icon: 🧾
+desc: Lists installed apps that have a newer version available.
+use: Review the list, then update with "Update All Apps (winget)".
+tags: winget, update, upgrade, apps
+script:
+if (Get-Command winget -ErrorAction SilentlyContinue) { winget upgrade --accept-source-agreements --disable-interactivity } else { Write-Host 'winget is not available on this PC.' }
+
+@@ l1_tool_printers
+title: Printers Folder
+cat: Windows Tools & Settings
+lvl: L1
+icon: 🖨️
+desc: Opens the classic Devices and Printers window.
+use: Quickest way to printer properties, ports and preferences.
+tags: printers, control printers
+script:
+Start-Process control.exe -ArgumentList 'printers'
+
+@@ l1_tool_sound
+title: Sound Panel (mmsys.cpl)
+cat: Windows Tools & Settings
+lvl: L1
+icon: 🎧
+desc: Opens the classic playback and recording device panel.
+use: Set the default speaker or microphone, or enable a disabled device.
+tags: sound, mmsys, microphone, speaker
+script:
+Start-Process mmsys.cpl
+
+@@ l1_tool_display
+title: Settings: Display
+cat: Windows Tools & Settings
+lvl: L1
+icon: 🖥️
+desc: Opens display settings for resolution, scaling and multiple monitors.
+use: Use for blurry text, wrong resolution or a monitor that is not detected.
+tags: display, monitor, resolution, scaling
+script:
+Start-Process 'ms-settings:display'
+
+@@ l1_tool_projection
+title: Projection Mode (Duplicate / Extend)
+cat: Windows Tools & Settings
+lvl: L1
+icon: 📽️
+desc: Opens the same panel as Windows+P to duplicate or extend the screen.
+use: Use in meeting rooms when the projector shows nothing.
+tags: projector, extend, duplicate, displayswitch
+script:
+Start-Process DisplaySwitch.exe
+
+@@ l1_tool_bluetooth
+title: Settings: Bluetooth & Devices
+cat: Windows Tools & Settings
+lvl: L1
+icon: 🔷
+desc: Opens Bluetooth and connected device settings.
+use: Pair or remove headsets, mice and keyboards.
+tags: bluetooth, headset, mouse, pair
+script:
+Start-Process 'ms-settings:bluetooth'
+
+@@ l1_tool_camera
+title: Settings: Camera Privacy
+cat: Windows Tools & Settings
+lvl: L1
+icon: 📷
+desc: Opens the page that controls which apps can use the camera.
+use: Check this first when the camera is black in Teams or Zoom.
+tags: camera, privacy, teams, zoom, webcam
+script:
+Start-Process 'ms-settings:privacy-webcam'
+
+@@ l1_tool_microphone
+title: Settings: Microphone Privacy
+cat: Windows Tools & Settings
+lvl: L1
+icon: 🎤
+desc: Opens the page that controls which apps can use the microphone.
+use: Check this first when others cannot hear the user in calls.
+tags: microphone, privacy, teams, zoom
+script:
+Start-Process 'ms-settings:privacy-microphone'
+
+@@ l1_tool_defaultapps
+title: Settings: Default Apps
+cat: Windows Tools & Settings
+lvl: L1
+icon: 🧩
+desc: Opens the page that sets which app opens links and file types.
+use: Fixes PDFs or links opening in the wrong program.
+tags: default apps, pdf, browser, file association
+script:
+Start-Process 'ms-settings:defaultapps'
+
+@@ l1_tool_credman
+title: Credential Manager
+cat: Windows Tools & Settings
+lvl: L1
+icon: 🔑
+desc: Opens Credential Manager to view, edit or remove saved sign-ins.
+use: Remove old passwords here after a user changes their password.
+tags: credential manager, password, saved
+script:
+Start-Process control.exe -ArgumentList '/name Microsoft.CredentialManager'
+
+@@ l1_tool_timedate
+title: Date & Time (timedate.cpl)
+cat: Windows Tools & Settings
+lvl: L1
+icon: 🕰️
+desc: Opens the classic date, time and time zone panel.
+use: Correct a wrong time zone after travel or a fresh install.
+tags: time, date, timezone
+script:
+Start-Process timedate.cpl
+
+@@ l1_tool_snip
+title: Snipping Tool
+cat: Windows Tools & Settings
+lvl: L1
+icon: 📸
+desc: Opens the Windows screenshot tool.
+use: Capture error messages to attach to the ticket.
+tags: screenshot, snip, capture
+script:
+Start-Process SnippingTool.exe

@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:conv="clr-namespace:ZenCommand.Converters"
         mc:Ignorable="d"
-        Title="ZEN COMMAND v2.0 - IT Support &amp; Server Diagnostics (USB Live)" 
+        Title="ZEN COMMAND" 
         Width="1150" Height="600" MinWidth="750" MinHeight="450"
         WindowStartupLocation="CenterScreen"
         ResizeMode="CanResizeWithGrip"
@@ -18,11 +18,58 @@
         <conv:HexToBrushConverter x:Key="HexToBrush" />
 
         <!-- ScrollBar Retro Style -->
+        <Style x:Key="ScrollThumb" TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="Bar" Background="{DynamicResource DynBorderAccent}" Opacity="0.55" MinHeight="24" MinWidth="24"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bar" Property="Opacity" Value="1"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ScrollPage" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value>
+            </Setter>
+        </Style>
         <Style TargetType="{x:Type ScrollBar}">
-            <Setter Property="Background" Value="{DynamicResource DynBgWindow}"/>
-            <Setter Property="Foreground" Value="{DynamicResource DynBorderAccent}"/>
-            <Setter Property="Width" Value="8"/>
-            <Setter Property="Height" Value="8"/>
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Border Background="{DynamicResource DynBgInput}">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource ScrollPage}"/></Track.DecreaseRepeatButton>
+                                <Track.Thumb><Thumb Style="{StaticResource ScrollThumb}"/></Track.Thumb>
+                                <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource ScrollPage}"/></Track.IncreaseRepeatButton>
+                            </Track>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="Height" Value="10"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Border Background="{DynamicResource DynBgInput}">
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageLeftCommand" Style="{StaticResource ScrollPage}"/></Track.DecreaseRepeatButton>
+                                <Track.Thumb><Thumb Style="{StaticResource ScrollThumb}"/></Track.Thumb>
+                                <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageRightCommand" Style="{StaticResource ScrollPage}"/></Track.IncreaseRepeatButton>
+                            </Track>
+                        </Border>
+                    </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- Retro Pixel Button Base -->
@@ -72,6 +119,27 @@
             <Setter Property="Background" Value="#450A0A"/>
             <Setter Property="Foreground" Value="#FF4D4D"/>
             <Setter Property="BorderBrush" Value="#FF4D4D"/>
+        </Style>
+
+        <Style x:Key="VitalBox" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource DynBgPanel}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DynBorderPrimary}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Margin" Value="0,0,4,2"/>
+        </Style>
+        <Style x:Key="Badge" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource DynBtnBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DynBorderPrimary}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="3,0"/>
+            <Setter Property="Margin" Value="3,0,0,0"/>
+        </Style>
+        <Style x:Key="InfoHeading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,10,0,3"/>
+            <Setter Property="Foreground" Value="{DynamicResource DynTextSecondary}"/>
         </Style>
 
         <!-- Custom Retro ComboBox Style -->
@@ -184,23 +252,8 @@
                         <TextBlock Text="[Z//CMD]" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource DynBtnAccentFg}"/>
                     </Border>
                     <TextBlock Text="ZEN COMMAND" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource DynTextAccent}" VerticalAlignment="Center"/>
-                    <TextBlock Text=" v2.0" FontSize="10" Foreground="{DynamicResource DynTextSecondary}" VerticalAlignment="Center" Margin="3,0,0,0"/>
+                    <TextBlock x:Name="TxtVersion" FontSize="10" Foreground="{DynamicResource DynTextSecondary}" VerticalAlignment="Center" Margin="3,0,0,0"/>
                 </StackPanel>
-
-                <!-- Center: Active Network Badge -->
-                <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" 
-                        Background="{DynamicResource DynBgInput}" BorderBrush="{DynamicResource DynBorderPrimary}" BorderThickness="1" Padding="8,2">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="[NET] " FontSize="10" FontWeight="Bold" Foreground="{DynamicResource DynTextSecondary}"/>
-                        <TextBlock Text="IP: " FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
-                        <TextBlock x:Name="TxtIp" Text="192.168.8.178" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource DynTextAccent}" Margin="0,0,8,0"/>
-                        <TextBlock Text="GW: " FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
-                        <TextBlock x:Name="TxtGateway" Text="192.168.8.1" FontSize="10" Foreground="{DynamicResource DynTextPrimary}" Margin="0,0,8,0"/>
-                        <TextBlock Text="MAC: " FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
-                        <TextBlock x:Name="TxtMac" Text="64:6E:E0:B4:73:32" FontSize="10" Foreground="{DynamicResource DynTextPrimary}" Margin="0,0,6,0"/>
-                        <TextBlock x:Name="TxtAdapterName" Text="[Wi-Fi]" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource DynTextAccent}"/>
-                    </StackPanel>
-                </Border>
 
                 <!-- Right: Action Buttons -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -219,76 +272,74 @@
                     <Button x:Name="BtnOpenAddCustom" Content="[➕ SCRIPT]" Style="{StaticResource RetroBtn}" Margin="0,0,6,0" Click="BtnOpenAddCustom_Click"/>
 
                     <!-- Refresh -->
-                    <Button x:Name="BtnRefreshSpecs" Content="[🔄 REFRESH]" Style="{StaticResource RetroBtn}" Click="BtnRefreshSpecs_Click"/>
+                    <Button x:Name="BtnRefreshSpecs" Content="[🔄 REFRESH]" Style="{StaticResource RetroBtn}" Margin="0,0,6,0" Click="BtnRefreshSpecs_Click"/>
+
+                    <!-- Update -->
+                    <Button x:Name="BtnUpdate" Content="[⬇ UPDATE]" Style="{StaticResource RetroBtn}" Click="BtnUpdate_Click" ToolTip="Check GitHub for a newer version of Zen Command"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- ================= 2. SYSTEM VITALS STRIP ================= -->
-        <Border Grid.Row="1" Background="{DynamicResource DynBgWindow}" BorderBrush="{DynamicResource DynBorderPrimary}" BorderThickness="0,0,0,1" Padding="8,3">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.8*"/>
-                    <ColumnDefinition Width="1.8*"/>
-                    <ColumnDefinition Width="2.2*"/>
-                    <ColumnDefinition Width="3*"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- 1. Host & User -->
-                <Border Grid.Column="0" Background="{DynamicResource DynBgPanel}" BorderBrush="{DynamicResource DynBorderPrimary}" BorderThickness="1" Padding="6,2" Margin="0,0,4,0">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="TxtPcName" Text="HOST: PC" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource DynTextPrimary}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text=" | " FontSize="10" Foreground="{DynamicResource DynBorderPrimary}"/>
-                        <TextBlock x:Name="TxtUserDomain" Text="USER: Admin" FontSize="10" Foreground="{DynamicResource DynTextSecondary}" TextTrimming="CharacterEllipsis"/>
+        <!-- ================= 2. SYSTEM VITALS STRIP (wraps on narrow windows) ================= -->
+        <Border Grid.Row="1" Background="{DynamicResource DynBgWindow}" BorderBrush="{DynamicResource DynBorderPrimary}" BorderThickness="0,0,0,1" Padding="8,3,4,1">
+            <WrapPanel>
+                <Border Style="{StaticResource VitalBox}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="TxtPcName" Text="HOST: PC" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource DynTextPrimary}"/>
+                        <TextBlock Text=" | " FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
+                        <TextBlock x:Name="TxtUserDomain" FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
                     </StackPanel>
                 </Border>
-
-                <!-- 2. OS & Uptime -->
-                <Border Grid.Column="1" Background="{DynamicResource DynBgPanel}" BorderBrush="{DynamicResource DynBorderPrimary}" BorderThickness="1" Padding="6,2" Margin="0,0,4,0">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="TxtOsName" Text="Win 10 Pro 64" FontSize="10" Foreground="{DynamicResource DynTextPrimary}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text=" | " FontSize="10" Foreground="{DynamicResource DynBorderPrimary}"/>
-                        <TextBlock Text="UP: " FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
-                        <TextBlock x:Name="TxtUptime" Text="12d 17h" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource DynTextAccent}"/>
+                <Border Style="{StaticResource VitalBox}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="TxtOsName" FontSize="10" Foreground="{DynamicResource DynTextPrimary}"/>
+                        <TextBlock Text=" | UP: " FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
+                        <TextBlock x:Name="TxtUptime" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource DynTextAccent}"/>
                     </StackPanel>
                 </Border>
-
-                <!-- 3. Hardware & RAM -->
-                <Border Grid.Column="2" Background="{DynamicResource DynBgPanel}" BorderBrush="{DynamicResource DynBorderPrimary}" BorderThickness="1" Padding="6,2" Margin="0,0,4,0">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="TxtCpu" Text="Intel i5" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource DynTextPrimary}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text=" | " FontSize="10" Foreground="{DynamicResource DynBorderPrimary}"/>
-                        <TextBlock x:Name="TxtRamSummary" Text="RAM: 13/16GB (82%)" FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
+                <Border Style="{StaticResource VitalBox}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="TxtCpu" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource DynTextPrimary}"/>
+                        <TextBlock Text=" | " FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
+                        <TextBlock x:Name="TxtRamSummary" FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
                     </StackPanel>
                 </Border>
-
-                <!-- 4. Storage Drives Summary -->
-                <Border Grid.Column="3" Background="{DynamicResource DynBgPanel}" BorderBrush="{DynamicResource DynBorderPrimary}" BorderThickness="1" Padding="6,2">
-                    <ItemsControl x:Name="DrivesItemsControl">
+                <Border Style="{StaticResource VitalBox}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="IP: " FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
+                        <TextBlock x:Name="TxtIp" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource DynTextAccent}"/>
+                        <TextBlock Text="  GW: " FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
+                        <TextBlock x:Name="TxtGateway" FontSize="10" Foreground="{DynamicResource DynTextPrimary}"/>
+                        <TextBlock Text="  MAC: " FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
+                        <TextBlock x:Name="TxtMac" FontSize="10" Foreground="{DynamicResource DynTextPrimary}" Margin="0,0,6,0"/>
+                        <TextBlock x:Name="TxtAdapterName" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource DynTextAccent}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource VitalBox}">
+                    <ItemsControl x:Name="DrivesItemsControl" Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal"/>
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,8,0">
                                     <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="10" Foreground="{DynamicResource DynTextAccent}"/>
-                                    <TextBlock Text=" " FontSize="10"/>
-                                    <TextBlock Text="{Binding FreeSpaceGB, StringFormat='{}{0:F0}GB'}" FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
+                                    <TextBlock Text="{Binding FreeSpaceGB, StringFormat=' {0:F0}GB free'}" FontSize="10" Foreground="{DynamicResource DynTextSecondary}"/>
                                     <TextBlock Text="{Binding FreePercent, StringFormat=' ({0}%)'}" FontSize="10" FontWeight="Bold" Foreground="{Binding StatusColor, Converter={StaticResource HexToBrush}}"/>
                                 </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </Border>
-            </Grid>
+            </WrapPanel>
         </Border>
 
         <!-- ================= 3. RESIZABLE SPLIT VIEW ================= -->
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="480" MinWidth="320" MaxWidth="800" x:Name="LeftColumn"/> <!-- Left: Commands -->
+                <ColumnDefinition Width="520" MinWidth="360" MaxWidth="900" x:Name="LeftColumn"/> <!-- Left: Commands -->
                 <ColumnDefinition Width="5"/>                                                     <!-- Splitter -->
                 <ColumnDefinition Width="*" MinWidth="320" x:Name="RightColumn"/>                 <!-- Right: Console -->
             </Grid.ColumnDefinitions>
@@ -320,7 +371,7 @@
                                 <TextBox x:Name="TxtSearch" Grid.Column="1" Background="Transparent" Foreground="{DynamicResource DynTextPrimary}" 
                                          BorderThickness="0" FontSize="11" FontFamily="Consolas, monospace" VerticalAlignment="Center"
                                          TextChanged="TxtSearch_TextChanged"
-                                         GotFocus="TxtSearch_GotFocus" LostFocus="TxtSearch_LostFocus"/>
+                                         CaretBrush="{DynamicResource DynTextPrimary}"/>
                                 <TextBlock x:Name="TxtSearchPlaceholder" Grid.Column="1" 
                                            Text="Search command, tool, or keyword (Ctrl+F)..." 
                                            FontSize="10" Foreground="{DynamicResource DynTextSecondary}" VerticalAlignment="Center" IsHitTestVisible="False"/>
@@ -337,97 +388,95 @@
                     </Grid>
                 </Border>
 
-                <!-- Category Pills (Horizontal Scroll) -->
-                <Border Grid.Row="1" Background="{DynamicResource DynBgPanel}" BorderBrush="{DynamicResource DynBorderPrimary}" BorderThickness="0,0,0,1" Padding="6,4">
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <StackPanel x:Name="CategoryPillsPanel" Orientation="Horizontal">
-                            <!-- Populated in code-behind -->
-                        </StackPanel>
-                    </ScrollViewer>
+                <!-- Level tabs and category -->
+                <Border Grid.Row="1" Background="{DynamicResource DynBgPanel}" BorderBrush="{DynamicResource DynBorderPrimary}" BorderThickness="0,0,0,1" Padding="8,5,8,5">
+                    <StackPanel>
+                        <WrapPanel x:Name="LevelTabsPanel"/>
+                        <ComboBox x:Name="CmbCategory" Height="24" Margin="0,2,0,0" Style="{StaticResource RetroComboBox}" MaxDropDownHeight="380"
+                                  SelectionChanged="CmbCategory_SelectionChanged" AutomationProperties.Name="Category"/>
+                    </StackPanel>
                 </Border>
 
-                <!-- Commands List -->
-                <ScrollViewer x:Name="CommandsScrollViewer" Grid.Row="2" Background="{DynamicResource DynBgWindow}" 
-                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="6,4" 
-                              PreviewMouseWheel="CommandsScrollViewer_PreviewMouseWheel">
-                    <ItemsControl x:Name="CommandsItemsControl">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="{DynamicResource DynBgCard}" BorderBrush="{DynamicResource DynBorderPrimary}" BorderThickness="1" Margin="0,0,4,5" Padding="8,5">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Style.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource DynBorderAccent}"/>
-                                                    <Setter Property="Background" Value="{DynamicResource DynBtnHoverBg}"/>
-                                                </Trigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <Grid>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                        </Grid.RowDefinitions>
+                <!-- Commands List (virtualized) -->
+                <ItemsControl x:Name="CommandsItemsControl" Grid.Row="2" Background="{DynamicResource DynBgWindow}" Focusable="False"
+                              VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling"
+                              VirtualizingPanel.ScrollUnit="Pixel">
+                    <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                            <ScrollViewer x:Name="CommandsScrollViewer" Background="{TemplateBinding Background}" CanContentScroll="True" Focusable="False"
+                                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="6,4">
+                                <ItemsPresenter/>
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderThickness="1" Margin="0,0,4,5" Padding="8,5">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource DynBgCard}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource DynBorderPrimary}"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DynBorderAccent}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <StackPanel>
+                                    <!-- Title and badges -->
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="{Binding FavoriteGlyph}" Style="{StaticResource RetroBtn}" BorderThickness="0" Background="Transparent"
+                                                FontSize="14" Padding="4,0" Margin="4,0,0,0" Tag="{Binding}" Click="BtnFavorite_Click"
+                                                ToolTip="Add to or remove from Favorites" AutomationProperties.Name="Favorite"/>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Style="{StaticResource Badge}" Visibility="{Binding HasLevel, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding LevelLabel}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource DynTextAccent}"/>
+                                            </Border>
+                                            <Border Style="{StaticResource Badge}" Visibility="{Binding RequiresAdmin, Converter={StaticResource BoolToVis}}" ToolTip="Needs administrator rights">
+                                                <TextBlock Text="ADMIN" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource DynTextPrimary}"/>
+                                            </Border>
+                                            <Border Style="{StaticResource Badge}" Background="#4D3300" BorderBrush="#FFB000" Visibility="{Binding IsChange, Converter={StaticResource BoolToVis}}" ToolTip="Changes something on the computer">
+                                                <TextBlock Text="CHANGES" FontSize="9" FontWeight="Bold" Foreground="#FFC94D"/>
+                                            </Border>
+                                            <Border Style="{StaticResource Badge}" Background="#450A0A" BorderBrush="#FF4D4D" Visibility="{Binding IsDanger, Converter={StaticResource BoolToVis}}" ToolTip="Can interrupt work or is hard to undo. Asks before running.">
+                                                <TextBlock Text="CAUTION" FontSize="9" FontWeight="Bold" Foreground="#FF8080"/>
+                                            </Border>
+                                            <Border Style="{StaticResource Badge}" Visibility="{Binding IsCustom, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="USB" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource DynTextAccent}"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource DynTextPrimary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" VerticalAlignment="Center"/>
+                                    </DockPanel>
 
-                                        <!-- Line 1: Title + Badges -->
-                                        <Grid Grid.Row="0">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Icon}" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Title}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource DynTextPrimary}" TextTrimming="CharacterEllipsis"/>
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Category}" FontSize="9" Foreground="{DynamicResource DynTextSecondary}" Margin="0,0,4,0"/>
-                                                <Border Visibility="{Binding RequiresAdmin, Converter={StaticResource BoolToVis}}" 
-                                                        Background="#3B1212" BorderBrush="#FF4D4D" BorderThickness="1" Padding="3,0" Margin="2,0,0,0">
-                                                    <TextBlock Text="ADMIN" FontSize="8" FontWeight="Bold" Foreground="#FF4D4D"/>
-                                                </Border>
-                                                <Border Visibility="{Binding IsCustom, Converter={StaticResource BoolToVis}}" 
-                                                        Background="{DynamicResource DynBtnBg}" BorderBrush="{DynamicResource DynBorderAccent}" BorderThickness="1" Padding="3,0" Margin="2,0,0,0">
-                                                    <TextBlock Text="USB" FontSize="8" FontWeight="Bold" Foreground="{DynamicResource DynTextAccent}"/>
-                                                </Border>
-                                            </StackPanel>
-                                        </Grid>
+                                    <TextBlock Text="{Binding Description}" FontSize="11" Foreground="{DynamicResource DynTextPrimary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource DynTextSecondary}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Visibility="{Binding HasUsage, Converter={StaticResource BoolToVis}}"><Run Text="USE: " FontWeight="Bold"/><Run Text="{Binding Usage, Mode=OneWay}"/></TextBlock>
 
-                                        <!-- Line 2: 1-Line Description -->
-                                        <TextBlock Grid.Row="1" Text="{Binding Description}" FontSize="10" Foreground="{DynamicResource DynTextSecondary}" 
-                                                   TextTrimming="CharacterEllipsis" Margin="0,2,0,4"/>
-
-                                        <!-- Line 3: Compact Buttons -->
-                                        <Grid Grid.Row="2">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-
-                                            <Button Grid.Column="0" Content="[ ▶ RUN ]" Style="{StaticResource RetroAccentBtn}" 
-                                                    Padding="8,2" Margin="0,0,4,0" Tag="{Binding}" Click="BtnRunScript_Click"/>
-
-                                            <Button Grid.Column="1" Content="[ ↗ TERM ]" Style="{StaticResource RetroBtn}" 
-                                                    Padding="6,2" Margin="0,0,4,0" Tag="{Binding}" Click="BtnOpenExternal_Click"
-                                                    ToolTip="Run inside external command terminal"/>
-
-                                            <Button Grid.Column="2" Content="[ 📋 COPY ]" Style="{StaticResource RetroBtn}" 
-                                                    Padding="6,2" Margin="0,0,4,0" Tag="{Binding}" Click="BtnCopyScript_Click"/>
-
-                                            <Button Grid.Column="3" Content="[ 🗑 DEL ]" Style="{StaticResource RetroAlertBtn}" 
-                                                    Padding="5,2" Visibility="{Binding IsCustom, Converter={StaticResource BoolToVis}}"
-                                                    Tag="{Binding}" Click="BtnDeleteCustom_Click"/>
-                                        </Grid>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                                    <!-- Buttons -->
+                                    <DockPanel Margin="0,5,0,0">
+                                        <Button DockPanel.Dock="Right" Content="[ DEL ]" Style="{StaticResource RetroAlertBtn}" Padding="5,2" Margin="4,0,0,0"
+                                                Visibility="{Binding IsCustom, Converter={StaticResource BoolToVis}}" Tag="{Binding}" Click="BtnDeleteCustom_Click"/>
+                                        <Button DockPanel.Dock="Right" Content="[ ? INFO ]" Style="{StaticResource RetroBtn}" Padding="6,2" Margin="4,0,0,0" Tag="{Binding}" Click="BtnInfo_Click"
+                                                ToolTip="Full description and the exact script"/>
+                                        <Button DockPanel.Dock="Right" Content="[ COPY ]" Style="{StaticResource RetroBtn}" Padding="6,2" Margin="4,0,0,0" Tag="{Binding}" Click="BtnCopyScript_Click"
+                                                ToolTip="Copy the script to the clipboard"/>
+                                        <Button DockPanel.Dock="Right" Content="[ ↗ TERM ]" Style="{StaticResource RetroBtn}" Padding="6,2" Margin="4,0,0,0" Tag="{Binding}" Click="BtnOpenExternal_Click"
+                                                ToolTip="Run in a separate PowerShell or CMD window"/>
+                                        <Button Content="[ ▶ RUN ]" Style="{StaticResource RetroAccentBtn}" Padding="8,2" Tag="{Binding}" Click="BtnRunScript_Click"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="TxtNoResults" Grid.Row="2" Visibility="Collapsed" Margin="16,20" TextWrapping="Wrap" VerticalAlignment="Top" FontSize="12" Foreground="{DynamicResource DynTextSecondary}"/>
             </Grid>
 
             <!-- SPLITTER (DRAGGABLE RESIZER) -->
@@ -467,13 +516,13 @@
                             <Button x:Name="BtnAbortProcess" Content="[ ⏹ STOP ]" Style="{StaticResource RetroAlertBtn}" 
                                     Margin="0,0,4,0" Padding="6,2" Click="BtnAbortProcess_Click" Visibility="Collapsed"/>
 
-                            <Button x:Name="BtnCopyTerminal" Content="[ 📋 COPY ]" Style="{StaticResource RetroBtn}" 
+                            <Button x:Name="BtnCopyTerminal" Content="[ COPY ]" Style="{StaticResource RetroBtn}" 
                                     Margin="0,0,4,0" Padding="6,2" Click="BtnCopyTerminal_Click"/>
 
-                            <Button x:Name="BtnSaveLog" Content="[ 💾 SAVE LOG ]" Style="{StaticResource RetroBtn}" 
+                            <Button x:Name="BtnSaveLog" Content="[ SAVE LOG ]" Style="{StaticResource RetroBtn}" 
                                     Margin="0,0,4,0" Padding="6,2" Click="BtnSaveLog_Click"/>
 
-                            <Button x:Name="BtnClearTerminal" Content="[ 🧹 CLEAR ]" Style="{StaticResource RetroBtn}" 
+                            <Button x:Name="BtnClearTerminal" Content="[ CLEAR ]" Style="{StaticResource RetroBtn}" 
                                     Padding="6,2" Click="BtnClearTerminal_Click"/>
                         </StackPanel>
                     </Grid>
@@ -481,9 +530,9 @@
 
                 <!-- Monospace Console Output Box -->
                 <TextBox x:Name="TxtConsoleOutput" Grid.Row="1" 
-                         Background="{DynamicResource DynBgTerminal}" Foreground="{DynamicResource DynTextAccent}"
+                         Background="{DynamicResource DynBgTerminal}" Foreground="{DynamicResource DynTextTerminal}"
                          FontFamily="Consolas, monospace" FontSize="11"
-                         IsReadOnly="True" TextWrapping="Wrap"
+                         IsReadOnly="True" TextWrapping="NoWrap" IsUndoEnabled="False"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                          BorderThickness="0" Padding="10,8"/>
             </Grid>
@@ -588,7 +637,7 @@
                             <TextBlock Text="SCRIPT CODE:" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource DynTextSecondary}" Margin="0,0,3,0"/>
                             <TextBox x:Name="InputCustomScript" Height="110" AcceptsReturn="True" AcceptsTab="True"
                                      FontFamily="Consolas, monospace" FontSize="11" 
-                                     Background="{DynamicResource DynBgTerminal}" Foreground="{DynamicResource DynTextAccent}" 
+                                     Background="{DynamicResource DynBgTerminal}" Foreground="{DynamicResource DynTextTerminal}" 
                                      BorderBrush="{DynamicResource DynBorderAccent}" BorderThickness="1" Padding="6" 
                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
                         </StackPanel>
@@ -600,6 +649,71 @@
                         </StackPanel>
                     </Grid>
                 </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- ================= 6. MODAL: BEFORE RUNNING (parameters / caution) ================= -->
+        <Grid x:Name="ModalPreRun" Grid.RowSpan="3" Background="#CC000000" Visibility="Collapsed">
+            <Border Background="{DynamicResource DynBgPanel}" BorderBrush="{DynamicResource DynBorderAccent}" BorderThickness="2" Width="500" MaxHeight="540" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="16">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock x:Name="TxtPreRunTitle" FontSize="14" FontWeight="Bold" TextWrapping="Wrap" Foreground="{DynamicResource DynTextAccent}"/>
+                        <TextBlock x:Name="TxtPreRunDesc" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource DynTextPrimary}"/>
+                        <TextBlock x:Name="TxtPreRunUse" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource DynTextSecondary}"/>
+                        <Border x:Name="PreRunWarning" Background="#450A0A" BorderBrush="#FF4D4D" BorderThickness="1" Padding="8,6" Margin="0,10,0,0">
+                            <TextBlock Text="CAUTION: this can interrupt work or is hard to undo. Check the details before you run it." FontSize="11" FontWeight="Bold" TextWrapping="Wrap" Foreground="#FF9999"/>
+                        </Border>
+                        <StackPanel x:Name="PreRunFields" Margin="0,8,0,0"/>
+                        <TextBlock x:Name="TxtPreRunError" FontSize="11" FontWeight="Bold" TextWrapping="Wrap" Foreground="#FF4D4D" Margin="0,6,0,0"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                            <Button Content="[ CANCEL ]" Style="{StaticResource RetroBtn}" Padding="12,4" Margin="0,0,8,0" Click="BtnPreRunCancel_Click"/>
+                            <Button x:Name="BtnPreRunGo" Content="[ ▶ RUN ]" Style="{StaticResource RetroAccentBtn}" Padding="14,4" Click="BtnPreRunGo_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- ================= 7. MODAL: COMMAND INFO ================= -->
+        <Grid x:Name="ModalInfo" Grid.RowSpan="3" Background="#CC000000" Visibility="Collapsed">
+            <Border Background="{DynamicResource DynBgPanel}" BorderBrush="{DynamicResource DynBorderAccent}" BorderThickness="2" Width="680" MaxHeight="560" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="16" Margin="10">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock x:Name="TxtInfoTitle" FontSize="14" FontWeight="Bold" TextWrapping="Wrap" Foreground="{DynamicResource DynTextAccent}"/>
+                        <TextBlock x:Name="TxtInfoMeta" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0" Foreground="{DynamicResource DynTextSecondary}"/>
+                        <TextBlock Text="WHAT IT DOES" Style="{StaticResource InfoHeading}"/>
+                        <TextBlock x:Name="TxtInfoDesc" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource DynTextPrimary}"/>
+                        <TextBlock Text="WHEN AND HOW TO USE IT" Style="{StaticResource InfoHeading}"/>
+                        <TextBlock x:Name="TxtInfoUse" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource DynTextPrimary}"/>
+                        <TextBlock Text="SCRIPT" Style="{StaticResource InfoHeading}"/>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                        <Button Content="[ CLOSE ]" Style="{StaticResource RetroBtn}" Padding="12,4" Margin="0,0,8,0" Click="BtnInfoClose_Click"/>
+                        <Button x:Name="BtnInfoCopy" Content="[ COPY ]" Style="{StaticResource RetroBtn}" Padding="12,4" Margin="0,0,8,0" Click="BtnCopyScript_Click"/>
+                        <Button x:Name="BtnInfoRun" Content="[ ▶ RUN ]" Style="{StaticResource RetroAccentBtn}" Padding="14,4" Click="BtnRunScript_Click"/>
+                    </StackPanel>
+                    <TextBox x:Name="TxtInfoScript" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas, monospace" FontSize="11" Padding="6" MinHeight="60"
+                             Background="{DynamicResource DynBgTerminal}" Foreground="{DynamicResource DynTextTerminal}" BorderBrush="{DynamicResource DynBorderPrimary}" VerticalScrollBarVisibility="Auto"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- ================= 8. MODAL: UPDATE ================= -->
+        <Grid x:Name="ModalUpdate" Grid.RowSpan="3" Background="#CC000000" Visibility="Collapsed">
+            <Border Background="{DynamicResource DynBgPanel}" BorderBrush="{DynamicResource DynBorderAccent}" BorderThickness="2" Width="560" MaxHeight="520" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="[=== UPDATE ZEN COMMAND ===]" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource DynTextAccent}"/>
+                        <TextBlock x:Name="TxtUpdateStatus" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{DynamicResource DynTextPrimary}"/>
+                        <ProgressBar x:Name="UpdateProgress" Height="10" Margin="0,8,0,0" Visibility="Collapsed" Background="{DynamicResource DynBgInput}" Foreground="{DynamicResource DynBorderAccent}" BorderBrush="{DynamicResource DynBorderPrimary}"/>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                        <Button x:Name="BtnUpdateClose" Content="[ CLOSE ]" Style="{StaticResource RetroBtn}" Padding="12,4" Margin="0,0,8,0" Click="BtnUpdateClose_Click"/>
+                        <Button x:Name="BtnUpdateInstall" Content="[ INSTALL AND RESTART ]" Style="{StaticResource RetroAccentBtn}" Padding="14,4" Click="BtnUpdateInstall_Click"/>
+                    </StackPanel>
+                    <TextBox x:Name="TxtUpdateNotes" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas, monospace" FontSize="11" Padding="6" Margin="0,10,0,0" MaxHeight="300"
+                             Background="{DynamicResource DynBgTerminal}" Foreground="{DynamicResource DynTextTerminal}" BorderBrush="{DynamicResource DynBorderPrimary}" VerticalScrollBarVisibility="Auto"/>
+                </DockPanel>
             </Border>
         </Grid>
     </Grid>

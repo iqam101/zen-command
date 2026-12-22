@@ -15,7 +15,7 @@
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
-    <DebugType>pdbonly</DebugType>
+    <DebugType>none</DebugType>
     <Optimize>true</Optimize>
     <OutputPath>bin\Release\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
@@ -26,6 +26,8 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Data" />
     <Reference Include="System.Management" />
     <Reference Include="System.Web.Extensions" />
@@ -60,7 +62,14 @@
     <Compile Include="Services\ScriptExecutionService.cs" />
     <Compile Include="Services\CommandRepository.cs" />
     <Compile Include="Services\ThemeService.cs" />
+    <Compile Include="Services\AppInfo.cs" />
+    <Compile Include="Services\ScriptBuilder.cs" />
+    <Compile Include="Services\UpdateService.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Converters\ValueConverters.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Catalog\*.zcmd" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
