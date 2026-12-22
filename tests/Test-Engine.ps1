@@ -3,7 +3,7 @@ param([string]$Exe = "$PSScriptRoot\..\bin\Release\ZenCommand.exe")
 $ErrorActionPreference = 'Stop'
 $Exe = (Resolve-Path $Exe).Path
 $work = Join-Path $env:TEMP "ZenCommandTest_$([guid]::NewGuid().ToString('N'))"
-New-Item -ItemType Directory $work, "$work\app\scripts", "$work\app\config", "$work\pkg\scripts" | Out-Null
+New-Item -ItemType Directory $work, "$work\app\scripts", "$work\app\config", "$work\pkg\scripts", "$work\pkg\config", "$work\pkg\docs" | Out-Null
 $lib = "$work\ZenCommand.dll"; Copy-Item $Exe $lib
 
 Add-Type -ReferencedAssemblies $lib, 'System.Core', 'WindowsBase', 'System.Web.Extensions' -OutputAssembly "$work\Engine.dll" -TypeDefinition @'
@@ -43,6 +43,7 @@ try {
     Set-Content "$app\scripts\Mine.ps1" 'my script'
     Set-Content "$app\scripts\Bundled.ps1" 'edited by me'
     Copy-Item $Exe "$work\pkg\ZenCommand.exe"; Set-Content "$work\pkg\scripts\Bundled.ps1" 'new version'
+    Set-Content "$work\pkg\config\settings.json" 'defaults'; Set-Content "$work\pkg\docs\a.txt" 'new docs'
     Compress-Archive "$work\pkg\*" "$work\u.zip"
     $svc = New-Object ZenCommand.Services.UpdateService "$app\ZenCommand.exe"
     $rel = New-Object ZenCommand.Services.ReleaseInfo
@@ -60,6 +61,7 @@ try {
     Check 'program replaced' (Get-FileHash "$app\ZenCommand.exe").Hash (Get-FileHash $Exe).Hash
     Check 'old program kept' (Get-Content "$app\ZenCommand.previous.exe") 'old program'
     Check 'settings kept' (Get-Content "$app\config\settings.json") 'my settings'
+    Check 'documents updated' (Get-Content "$app\docs\a.txt") 'new docs'
     Check 'own script kept' (Get-Content "$app\scripts\Mine.ps1") 'my script'
     Check 'bundled script updated' (Get-Content "$app\scripts\Bundled.ps1") 'new version'
     Check 'edited script backed up' (Get-Content "$app\scripts\backup\*Bundled.ps1") 'edited by me'

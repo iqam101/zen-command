@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1 - 2026-12-23
+
+### Fixed
+- The updater now also refreshes `COMMANDS.md` and the pictures used by the README.
+
 ## 2.1.0 - 2026-12-23
 
 ### Added

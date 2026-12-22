@@ -148,19 +148,25 @@ namespace ZenCommand.Services
             }
 
             string source = Path.GetDirectoryName(newExe);
-            CopyIfPresent(source, "README.md");
-            CopyIfPresent(source, "Run_As_Admin.bat");
-            string newScripts = Path.Combine(source, "scripts");
-            if (Directory.Exists(newScripts))
-                foreach (string file in Directory.GetFiles(newScripts)) UpdateScript(file);
+            foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            {
+                string relative = file.Substring(source.Length + 1);
+                string top = relative.Split('\\')[0].ToLowerInvariant();
+                if (file == newExe || top == "config" || top == "logs" || top == "installers") continue;
+                if (top == "scripts") UpdateScript(file);
+                else ReplaceFile(file, relative);
+            }
         }
 
-        private void CopyIfPresent(string source, string name)
+        private void ReplaceFile(string file, string relative)
         {
-            string from = Path.Combine(source, name);
-            if (!File.Exists(from)) return;
-            try { File.Copy(from, Path.Combine(_appDir, name), true); }
-            catch (Exception ex) { AppInfo.Log("Update: could not replace " + name + ": " + ex.Message); }
+            try
+            {
+                string target = Path.Combine(_appDir, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target, true);
+            }
+            catch (Exception ex) { AppInfo.Log("Update: could not replace " + relative + ": " + ex.Message); }
         }
 
         // Bundled scripts may have been edited on this stick, so a changed one is kept in scripts\backup.

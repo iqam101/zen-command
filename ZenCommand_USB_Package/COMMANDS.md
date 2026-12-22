@@ -1,4 +1,4 @@
-# Zen Command v2.1.0 - Command Reference
+# Zen Command v2.1.1 - Command Reference
 
 257 commands. **Flags:** `admin` needs administrator rights, `changes` modifies something, `caution` can interrupt work and asks before it runs.
 
