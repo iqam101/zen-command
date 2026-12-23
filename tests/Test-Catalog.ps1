@@ -25,6 +25,7 @@ foreach ($c in $all) {
     Check (-not $errors) "$($c.Id): $($errors | Select-Object -First 1)"
     $used = $ast.FindAll({ $args[0] -is [Management.Automation.Language.VariableExpressionAst] }, $true).VariablePath.UserPath
     foreach ($p in $c.Parameters) { Check ($used -contains $p.Name) "$($c.Id): parameter $($p.Name) is not used" }
+    foreach ($p in $c.Parameters | Where-Object List) { Check ((T 'Services.PickLists')::Names -contains $p.List) "$($c.Id): unknown list $($p.List)" }
     Check ($c.Script -notmatch 'Read-Host|Get-Credential' -or $c.Interactive) "$($c.Id): asks for input but is not 'mode: terminal'"
     $a = $exec::BuildEmbeddedArguments($c, $null)
     Check ($a.Length -lt 32000) "$($c.Id): command line too long"

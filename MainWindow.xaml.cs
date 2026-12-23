@@ -104,6 +104,7 @@ namespace ZenCommand
             }
             else if (e.Key == Key.Escape)
             {
+                if (CloseOpenList()) { e.Handled = true; return; }
                 foreach (var modal in new[] { ModalPreRun, ModalInfo, ModalAddCustom, ModalSettings, ModalUpdate })
                 {
                     if (modal.Visibility != Visibility.Visible) continue;
@@ -503,53 +504,17 @@ namespace ZenCommand
             PreRunWarning.Visibility = cmd.IsDanger ? Visibility.Visible : Visibility.Collapsed;
             BtnPreRunGo.Style = (Style)FindResource(cmd.IsDanger ? "RetroAlertBtn" : "RetroAccentBtn");
 
-            PreRunFields.Children.Clear();
-            foreach (var p in cmd.Parameters)
-            {
-                var label = new TextBlock { Text = p.Label.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 3) };
-                label.SetResourceReference(TextBlock.ForegroundProperty, "DynTextSecondary");
-                var box = new TextBox { Text = p.Default, Tag = p, FontSize = 12, Padding = new Thickness(4, 3, 4, 3), BorderThickness = new Thickness(1) };
-                box.SetResourceReference(BackgroundProperty, "DynBgInput");
-                box.SetResourceReference(ForegroundProperty, "DynTextPrimary");
-                box.SetResourceReference(TextBox.CaretBrushProperty, "DynTextPrimary");
-                box.SetResourceReference(BorderBrushProperty, "DynBorderAccent");
-                System.Windows.Automation.AutomationProperties.SetName(box, p.Label);
-                box.KeyDown += (s, e) =>
-                {
-                    if (e.Key != Key.Enter) return;
-                    e.Handled = true;
-                    BtnPreRunGo_Click(s, e);
-                };
-                PreRunFields.Children.Add(label);
-                PreRunFields.Children.Add(box);
-            }
+            BuildInputFields(cmd);
             ModalPreRun.Visibility = Visibility.Visible;
-            var first = PreRunFields.Children.OfType<TextBox>().FirstOrDefault();
-            var ignored = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
-            {
-                if (first == null) { BtnPreRunGo.Focus(); return; }
-                first.Focus();
-                first.SelectAll();
-            }));
+            FocusFirstInput();
         }
 
         private async void BtnPreRunGo_Click(object sender, RoutedEventArgs e)
         {
             var cmd = _preRunCommand;
             if (cmd == null) return;
-            var values = new Dictionary<string, string>();
-            foreach (var box in PreRunFields.Children.OfType<TextBox>())
-            {
-                var p = (CommandParameter)box.Tag;
-                string value = box.Text.Trim();
-                if (value.Length == 0 && !p.Optional)
-                {
-                    TxtPreRunError.Text = "Please fill in: " + p.Label;
-                    box.Focus();
-                    return;
-                }
-                values[p.Name] = value;
-            }
+            var values = ReadInputs();
+            if (values == null) return;
             _preRunCommand = null;
             ModalPreRun.Visibility = Visibility.Collapsed;
             await RunAsync(cmd, values, _preRunExternal);

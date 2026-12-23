@@ -130,9 +130,9 @@ lvl: L1
 risk: change
 icon: ❌
 desc: Force-closes all processes with the given name. Unsaved work in that app is lost.
-use: Use after Task Manager fails to close it. Enter the name without .exe, for example winword.
+use: Use after Task Manager fails to close it. Pick the app from the list of open windows, or type its process name.
 tags: kill, end task, taskkill, frozen, stop process
-param: ProcessName | Process name (without .exe) | winword
+param: ProcessName | App to close | | list=apps
 script:
 $ProcessName = $ProcessName -replace '\.exe$', ''
 $p = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue
@@ -205,7 +205,7 @@ icon: 📴
 desc: Deletes the saved profile for one Wi-Fi network so it can be joined again from scratch.
 use: Fixes "can't connect to this network" after a Wi-Fi password change. Have the new password ready.
 tags: wifi, forget, profile, password changed
-param: Ssid | Wi-Fi name (SSID) |
+param: Ssid | Wi-Fi name (SSID) | | list=wifi
 script:
 netsh wlan delete profile name="$Ssid"
 
@@ -413,11 +413,17 @@ cat: Printers & Devices
 lvl: L1
 risk: change
 icon: ⭐
-desc: Makes the named printer the default for the current user.
-use: Use when documents go to the wrong printer. Copy the exact name from "List Printers & Status".
+desc: Makes the printer you pick the default for the current user, and stops Windows from changing it by itself.
+use: Use when documents go to the wrong printer. Pick the printer from the list and press RUN.
 tags: printer, default
-param: PrinterName | Printer name | Microsoft Print to PDF
+param: PrinterName | Printer | | list=printers
 script:
+# With this setting on 0, Windows makes the last used printer the default.
+$key = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Windows'
+if ((Get-ItemProperty $key).LegacyDefaultPrinterMode -ne 1) {
+    Set-ItemProperty $key LegacyDefaultPrinterMode 1 -Type DWord
+    Write-Host '"Let Windows manage my default printer" was turned off.'
+}
 (New-Object -ComObject WScript.Network).SetDefaultPrinter($PrinterName)
 Write-Host "Default printer is now: $((Get-CimInstance Win32_Printer -Filter 'Default=TRUE').Name)"
 
@@ -427,10 +433,10 @@ cat: Printers & Devices
 lvl: L1
 risk: change
 icon: 📃
-desc: Sends the standard Windows test page to the named printer.
+desc: Sends the standard Windows test page to the printer you pick.
 use: If the test page prints, the problem is the app or document, not the printer.
 tags: printer, test page
-param: PrinterName | Printer name |
+param: PrinterName | Printer | | list=printers, current
 script:
 $p = Get-CimInstance Win32_Printer | Where-Object Name -eq $PrinterName
 if ($p) { $r = $p | Invoke-CimMethod -MethodName PrintTestPage; Write-Host "Test page sent (result $($r.ReturnValue), 0 = OK)." } else { Write-Host "Printer '$PrinterName' was not found." }
@@ -469,7 +475,7 @@ icon: 🔗
 desc: Maps a share to a drive letter and reconnects it at every sign-in.
 use: Uses the signed-in user's own access. "Access denied" means a permission request is needed.
 tags: map drive, net use, share, network drive
-param: DriveLetter | Drive letter | S
+param: DriveLetter | Drive letter | S | list=freedrives
 param: SharePath | Share path | \\server\share
 script:
 net use "$($DriveLetter.Trim(':'))`:" $SharePath /persistent:yes
@@ -483,7 +489,7 @@ icon: ✂️
 desc: Removes one mapped drive letter. Files on the server are not touched.
 use: Remove a broken mapping, then map it again.
 tags: unmap, disconnect, net use, drive
-param: DriveLetter | Drive letter | S
+param: DriveLetter | Mapped drive | | list=mappeddrives
 script:
 net use "$($DriveLetter.Trim(':'))`:" /delete /y
 

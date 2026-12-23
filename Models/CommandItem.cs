@@ -11,6 +11,10 @@ namespace ZenCommand.Models
         public string Label { get; set; }
         public string Default { get; set; }
         public bool Optional { get; set; }
+        /// <summary>Name of the PickLists entry to choose from, or null when the value is typed.</summary>
+        public string List { get; set; }
+        /// <summary>Starts with the item in use now, for example the default printer.</summary>
+        public bool PreferCurrent { get; set; }
     }
 
     public class CommandItem : INotifyPropertyChanged

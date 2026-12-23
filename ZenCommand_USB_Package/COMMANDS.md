@@ -1,4 +1,4 @@
-# Zen Command v2.2.0 - Command Reference
+# Zen Command v2.3.0 - Command Reference
 
 257 commands. **Flags:** `admin` needs administrator rights, `changes` modifies something, `caution` can interrupt work and asks before it runs.
 
@@ -23,7 +23,7 @@
 
 | Command | What it does | When and how to use it | Flags |
 | :--- | :--- | :--- | :--- |
-| **Close a Frozen App** | Force-closes all processes with the given name. Unsaved work in that app is lost. | Use after Task Manager fails to close it. Enter the name without .exe, for example winword. | changes |
+| **Close a Frozen App** | Force-closes all processes with the given name. Unsaved work in that app is lost. | Use after Task Manager fails to close it. Pick the app from the list of open windows, or type its process name. | changes |
 | **Find Frozen Apps** | Lists every windowed app that is currently not responding. | Run while the user sees "(Not Responding)", then close the app with "Close a Frozen App". |  |
 | **Startup Apps List** | Lists programs that start with Windows and where each one is registered. | Use for slow sign-ins. Disable unneeded items in Task Manager > Startup. |  |
 | **Top 15 Apps by Memory** | Groups processes by app and totals their memory, so a browser shows as one line. | Use when RAM is above 85% to see which app to close first. |  |
@@ -62,8 +62,8 @@
 | :--- | :--- | :--- | :--- |
 | **Add a Shared Network Printer** | Connects the current user to a printer shared from a print server. | Enter the share path in the form \\\\server\printer. | changes |
 | **List Printers & Status** | Lists installed printers with status, driver, port and waiting jobs. Marks the default printer. | Start here for any printing ticket. Check that the default printer and port are what you expect. |  |
-| **Print a Test Page** | Sends the standard Windows test page to the named printer. | If the test page prints, the problem is the app or document, not the printer. | changes |
-| **Set Default Printer** | Makes the named printer the default for the current user. | Use when documents go to the wrong printer. Copy the exact name from "List Printers & Status". | changes |
+| **Print a Test Page** | Sends the standard Windows test page to the printer you pick. | If the test page prints, the problem is the app or document, not the printer. | changes |
+| **Set Default Printer** | Makes the printer you pick the default for the current user, and stops Windows from changing it by itself. | Use when documents go to the wrong printer. Pick the printer from the list and press RUN. | changes |
 | **Show Waiting Print Jobs** | Lists every job waiting on every printer, with owner, pages and status. | Shows which job is blocking the queue. |  |
 
 ### Users & Accounts
@@ -225,7 +225,7 @@
 
 | Command | What it does | When and how to use it | Flags |
 | :--- | :--- | :--- | :--- |
-| **Add a Printer by IP Address** | Creates a TCP/IP port and installs a printer with a driver that is already on this PC. | Use when there is no print server. The driver name must match an entry in "Print Drivers Installed". | admin, changes |
+| **Add a Printer by IP Address** | Creates a TCP/IP port and installs a printer with a driver that is already on this PC. | Use when there is no print server. Pick the driver from the list of drivers on this PC. | admin, changes |
 | **Back Up All Drivers** | Exports every third-party driver into a folder. | Do this before a reinstall, especially for older laptops whose drivers are hard to find. | admin |
 | **Connected USB Devices** | Lists USB devices that are connected right now with their status. | Confirms whether Windows sees a device at all. If it is missing, try another port or cable. |  |
 | **Devices with Driver Problems** | Lists devices with a warning in Device Manager and their problem code. | Code 28 means no driver, 43 means the device failed, 10 means it cannot start. |  |
@@ -313,7 +313,7 @@
 | **Enable Remote Desktop (RDP)** | Enable RDP in registry and open Windows Firewall rules. | Allow remote sign-in to this PC. Never expose RDP directly to the internet. | admin, caution |
 | **Rebuild Windows Search Index** | Tells Windows Search to delete and rebuild its index. | Fixes missing results in Start or Outlook. Search is incomplete until it finishes, often some hours. | admin, changes |
 | **Re-register Built-in Windows Apps** | Re-registers Start, Search and other built-in apps for the current user. | Use when Start, Calculator or Photos will not open and sfc / DISM did not help. Some red errors are normal. | changes |
-| **Restart a Service** | Restarts one Windows service and shows its status. | Use the short service name, for example Spooler. Services that depend on it restart too. | admin, changes |
+| **Restart a Service** | Restarts one Windows service and shows its status. | Pick the service from the list. Typing the first letters jumps to it. Services that depend on it restart too. | admin, changes |
 | **System File Checker (sfc /scannow)** | Scan and repair corrupted Windows system files. | Use when Windows features crash. If it cannot repair files, run DISM and then this again. | admin, changes |
 
 ### Windows Tools & Settings

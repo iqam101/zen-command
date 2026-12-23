@@ -100,6 +100,9 @@ namespace ZenCommand
                     window.ShowDialogForScreenshot("prerun", "l2_restart_adapter");
                     window.SaveVisualScreenshot(Path.Combine(outDir, "07_before_running.png"));
 
+                    window.ShowDialogForScreenshot("prerun", "l1_test_page");
+                    window.SaveVisualScreenshot(Path.Combine(outDir, "09_choose_from_list.png"));
+                    window.ShowDialogForScreenshot("", null);
                     window.ShowDialogForScreenshot("find", "192.168.10");
                     window.SaveVisualScreenshot(Path.Combine(outDir, "08_find_in_output.png"));
 

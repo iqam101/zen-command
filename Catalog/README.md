@@ -16,11 +16,12 @@ icon: 🚪
 desc: What the command does.
 use: When and how to use it.
 tags: words, for, search
-param: Port | TCP port | 443    name | label | default | optional
+param: Port | TCP port | 443    name | label | default | options
 script:
 Test-NetConnection $Target -Port $Port
 ```
 
 - Each `param` becomes a PowerShell variable with that name. Values are passed as plain text and never run as code.
+- `param` options, separated by commas: `optional` (may stay empty), `list=printers` (drop-down with the entries found on the PC, see `Services/PickLists.cs`), `current` (starts with the entry in use now, for example the default printer).
 - Scripts must work in Windows PowerShell 5.1.
 - `tests/Test-Catalog.ps1` checks every command without running it. `tests/Test-Engine.ps1` checks the script runner and the updater.

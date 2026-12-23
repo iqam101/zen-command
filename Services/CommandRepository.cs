@@ -84,16 +84,20 @@ namespace ZenCommand.Services
             return items;
         }
 
-        // Name | Label | Default | optional
+        // Name | Label | Default | options (optional, current, list=...)
         private static CommandParameter ParseParameter(string value)
         {
             string[] p = value.Split('|').Select(x => x.Trim()).ToArray();
+            string[] options = p.Length > 3 ? p[3].Split(',').Select(x => x.Trim()).ToArray() : new string[0];
+            string list = options.FirstOrDefault(o => o.StartsWith("list="));
             return new CommandParameter
             {
                 Name = p[0],
                 Label = p.Length > 1 ? p[1] : p[0],
                 Default = p.Length > 2 ? Environment.ExpandEnvironmentVariables(p[2]) : "",
-                Optional = p.Length > 3 && p[3] == "optional"
+                Optional = options.Contains("optional"),
+                PreferCurrent = options.Contains("current"),
+                List = list == null ? null : list.Substring(5)
             };
         }
 

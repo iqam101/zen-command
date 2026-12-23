@@ -60,7 +60,7 @@ icon: ♻️
 desc: Disables and re-enables one adapter. The connection drops for a few seconds.
 use: Clears a stuck adapter without a reboot. Do not use it over a remote session.
 tags: adapter, reset, nic, disable, enable
-param: AdapterName | Adapter name | Wi-Fi
+param: AdapterName | Adapter | | list=adapters
 script:
 Restart-NetAdapter -Name $AdapterName -Confirm:$false
 Start-Sleep 5
@@ -76,7 +76,7 @@ icon: 🧬
 desc: Sets fixed DNS servers on one adapter. Enter "auto" to return to DHCP.
 use: Test whether DNS is the fault. Never leave public DNS on a domain PC; it breaks sign-in and policies.
 tags: dns, static, server, 1.1.1.1, dhcp
-param: AdapterName | Adapter name | Wi-Fi
+param: AdapterName | Adapter | | list=adapters
 param: DnsServers | DNS servers (comma separated) or auto | auto
 script:
 if ($DnsServers -eq 'auto') { Set-DnsClientServerAddress -InterfaceAlias $AdapterName -ResetServerAddresses }
@@ -180,11 +180,11 @@ risk: change
 admin: yes
 icon: 🖨️
 desc: Creates a TCP/IP port and installs a printer with a driver that is already on this PC.
-use: Use when there is no print server. The driver name must match an entry in "Print Drivers Installed".
+use: Use when there is no print server. Pick the driver from the list of drivers on this PC.
 tags: printer, tcp/ip, port, driver
 param: PrinterName | Name for the printer | Office Printer
 param: IpAddress | Printer IP address |
-param: DriverName | Installed driver name | Microsoft IPP Class Driver
+param: DriverName | Installed driver name | Microsoft IPP Class Driver | list=printerdrivers
 script:
 $port = "IP_$IpAddress"
 if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port -PrinterHostAddress $IpAddress }
@@ -211,7 +211,7 @@ icon: ➖
 desc: Deletes one printer from this PC. The driver stays installed.
 use: Remove a broken printer, then add it again.
 tags: printer, delete, remove
-param: PrinterName | Printer name |
+param: PrinterName | Printer | | list=printers
 script:
 Remove-Printer -Name $PrinterName -Confirm:$false
 Write-Host "Removed '$PrinterName'."
@@ -414,7 +414,7 @@ icon: 🩹
 desc: Schedules a file system repair for the next restart.
 use: Use after the read-only scan reports errors. Back up first; the PC is unusable while it runs.
 tags: chkdsk, repair, file system
-param: DriveLetter | Drive letter | C
+param: DriveLetter | Drive | C | list=drives
 script:
 cmd /c "echo Y| chkdsk $($DriveLetter.Trim(':')): /f"
 
@@ -454,7 +454,7 @@ icon: 🗝️
 desc: Displays the 48-digit recovery password for a drive.
 use: Save it before BIOS or hardware work. Treat it like a password and clear the console afterwards.
 tags: bitlocker, recovery key, password
-param: DriveLetter | Drive letter | C
+param: DriveLetter | Drive | C | list=drives
 script:
 manage-bde -protectors -get "$($DriveLetter.Trim(':'))`:" -Type RecoveryPassword
 
@@ -468,7 +468,7 @@ icon: ⏸️
 desc: Pauses BitLocker protection until the next restart, then turns it back on.
 use: Run just before a BIOS or firmware update to avoid the recovery key prompt.
 tags: bitlocker, suspend, bios, firmware
-param: DriveLetter | Drive letter | C
+param: DriveLetter | Drive | C | list=drives
 script:
 Suspend-BitLocker -MountPoint "$($DriveLetter.Trim(':'))`:" -RebootCount 1 | Format-List MountPoint, ProtectionStatus
 
@@ -557,7 +557,7 @@ icon: 🔑
 desc: Sets a new password on a local account. You type it in a separate window, hidden.
 use: Local accounts only. The user loses access to files encrypted with EFS and passwords saved in Windows.
 tags: password, reset, local account
-param: UserName | Local user name |
+param: UserName | Local user | | list=localusers
 script:
 Get-LocalUser -Name $UserName -ErrorAction Stop | Out-Null
 $pw = Read-Host "New password for $UserName" -AsSecureString
@@ -917,9 +917,9 @@ risk: change
 admin: yes
 icon: 🔃
 desc: Restarts one Windows service and shows its status.
-use: Use the short service name, for example Spooler. Services that depend on it restart too.
+use: Pick the service from the list. Typing the first letters jumps to it. Services that depend on it restart too.
 tags: service, restart, stopped
-param: ServiceName | Service name | Spooler
+param: ServiceName | Service | Spooler | list=services
 script:
 Restart-Service -Name $ServiceName -Force
 Get-Service -Name $ServiceName | Format-Table Name, DisplayName, Status, StartType -AutoSize

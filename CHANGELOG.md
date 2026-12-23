@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.0 - 2026-12-23
+
+### Added
+- Drop-down lists instead of typing: printers, printer drivers, network adapters, services, open apps, drives, mapped drives, local users and saved Wi-Fi networks. "Type it instead..." is still there for names that are not in the list.
+
+### Fixed
+- "Set Default Printer" did not last when Windows was set to manage the default printer. The command now turns that setting off.
+
 ## 2.2.0 - 2026-12-23
 
 ### Added
