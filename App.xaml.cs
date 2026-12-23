@@ -100,6 +100,9 @@ namespace ZenCommand
                     window.ShowDialogForScreenshot("prerun", "l2_restart_adapter");
                     window.SaveVisualScreenshot(Path.Combine(outDir, "07_before_running.png"));
 
+                    window.ShowDialogForScreenshot("find", "192.168.10");
+                    window.SaveVisualScreenshot(Path.Combine(outDir, "08_find_in_output.png"));
+
                     AppInfo.Log(string.Format("Screenshots generated in {0}", outDir));
                     Shutdown(0);
                     return;

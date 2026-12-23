@@ -53,6 +53,7 @@
       <DependentUpon>MainWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="OutputSearch.cs" />
     <Compile Include="Models\CommandItem.cs" />
     <Compile Include="Models\DriveInfoItem.cs" />
     <Compile Include="Models\SystemSpecs.cs" />

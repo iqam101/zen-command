@@ -18,7 +18,7 @@ $exe = Join-Path $root 'bin\Release\ZenCommand.exe'
 $version = [Reflection.AssemblyName]::GetAssemblyName($exe).Version.ToString(3)
 
 if (-not $SkipTests) {
-    $jobs = 'Test-Catalog.ps1', 'Test-Engine.ps1' | ForEach-Object {
+    $jobs = 'Test-Catalog.ps1', 'Test-Engine.ps1', 'Test-Search.ps1' | ForEach-Object {
         Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$root\tests\$_`"" -NoNewWindow -PassThru
     }
     $handles = $jobs | ForEach-Object Handle # Without this, ExitCode is empty once a process has ended.

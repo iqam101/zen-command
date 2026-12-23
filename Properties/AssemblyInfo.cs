@@ -5,5 +5,5 @@ using System.Reflection;
 [assembly: AssemblyDescription("Portable IT support and system administration console")]
 [assembly: AssemblyCopyright("MIT License")]
 // The release version. build.ps1 reads this line, and the updater compares it with the GitHub release tag.
-[assembly: AssemblyVersion("2.1.1.0")]
-[assembly: AssemblyFileVersion("2.1.1.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyFileVersion("2.2.0.0")]

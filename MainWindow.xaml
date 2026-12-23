@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:ZenCommand"
         xmlns:conv="clr-namespace:ZenCommand.Converters"
         mc:Ignorable="d"
         Title="ZEN COMMAND" 
@@ -492,6 +493,7 @@
             <Grid Grid.Column="2" Background="{DynamicResource DynBgTerminal}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/> <!-- Header -->
+                    <RowDefinition Height="Auto"/> <!-- Search -->
                     <RowDefinition Height="*"/>    <!-- Text Area -->
                 </Grid.RowDefinitions>
 
@@ -528,13 +530,53 @@
                     </Grid>
                 </Border>
 
+                <!-- Search in the output -->
+                <Border Grid.Row="1" Background="{DynamicResource DynBgPanel}" BorderBrush="{DynamicResource DynBorderPrimary}" BorderThickness="0,0,0,1" Padding="8,4">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Background="{DynamicResource DynBgInput}" BorderBrush="{DynamicResource DynBorderAccent}" BorderThickness="1" Padding="6,2">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="FIND: " FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource DynTextAccent}"/>
+                                <TextBox x:Name="TxtFindOutput" Grid.Column="1" Background="Transparent" Foreground="{DynamicResource DynTextPrimary}"
+                                         BorderThickness="0" FontSize="11" FontFamily="Consolas, monospace" VerticalAlignment="Center"
+                                         TextChanged="TxtFindOutput_TextChanged" PreviewKeyDown="TxtFindOutput_KeyDown"
+                                         AutomationProperties.Name="Find in output"
+                                         ToolTip="Enter or F3: next match. Shift+Enter or Shift+F3: previous. Esc: clear."
+                                         CaretBrush="{DynamicResource DynTextPrimary}"/>
+                                <TextBlock x:Name="TxtFindPlaceholder" Grid.Column="1" Text="Search in the output (Ctrl+Shift+F)..." TextTrimming="CharacterEllipsis"
+                                           FontSize="10" Foreground="{DynamicResource DynTextSecondary}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                <TextBlock x:Name="TxtFindCount" Grid.Column="2" FontSize="10" FontWeight="Bold" Margin="6,0" Foreground="{DynamicResource DynTextAccent}" VerticalAlignment="Center"/>
+                                <Button x:Name="BtnFindClear" Grid.Column="3" Content="[X]" Style="{StaticResource RetroBtn}" Padding="4,0" FontSize="9"
+                                        Click="BtnFindClear_Click" Visibility="Collapsed" ToolTip="Clear the search (Esc)"/>
+                            </Grid>
+                        </Border>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="6,0,0,0">
+                            <Button x:Name="BtnFindPrevious" Content="[ ▲ ]" Style="{StaticResource RetroBtn}" Padding="4,2" Margin="0,0,4,0" IsEnabled="False"
+                                    Click="BtnFindPrevious_Click" AutomationProperties.Name="Previous match" ToolTip="Previous match (Shift+F3)"/>
+                            <Button x:Name="BtnFindNext" Content="[ ▼ ]" Style="{StaticResource RetroBtn}" Padding="4,2" IsEnabled="False"
+                                    Click="BtnFindNext_Click" AutomationProperties.Name="Next match" ToolTip="Next match (F3)"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
                 <!-- Monospace Console Output Box -->
-                <TextBox x:Name="TxtConsoleOutput" Grid.Row="1" 
+                <TextBox x:Name="TxtConsoleOutput" Grid.Row="2" 
+                         TextChanged="TxtConsoleOutput_TextChanged" ScrollViewer.ScrollChanged="TxtConsoleOutput_ScrollChanged"
                          Background="{DynamicResource DynBgTerminal}" Foreground="{DynamicResource DynTextTerminal}"
                          FontFamily="Consolas, monospace" FontSize="11"
                          IsReadOnly="True" TextWrapping="NoWrap" IsUndoEnabled="False"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                          BorderThickness="0" Padding="10,8"/>
+                <local:HighlightLayer x:Name="OutputHighlights" Grid.Row="2"/>
             </Grid>
         </Grid>
 

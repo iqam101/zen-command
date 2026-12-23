@@ -40,6 +40,7 @@ Commands that need a host name, user name or similar ask for it first. AD, Hyper
 
 - **Find commands fast**: tabs for L1, L2, L3+, favorites and recent commands, a category list, and search (`Ctrl+F`).
 - **Run it your way**: `RUN` shows live output with a `STOP` button. `TERM` opens a separate PowerShell or CMD window. `COPY` takes the script.
+- **Find in the output**: type a word in the `FIND` bar above the console (`Ctrl+Shift+F`). Every match is marked and counted. `Enter` or `F3` goes to the next one, `Shift+Enter` or `Shift+F3` to the previous one. [Picture](docs/screenshots/08_find_in_output.png)
 - **`? INFO`** shows the full description and the exact script before you run anything.
 - **`UPDATE`** installs the newest version from this repository. It checks the SHA-256 of the download and keeps your settings, logs, installers and own scripts. The old program stays as `ZenCommand.previous.exe`.
 - **System summary**: host, user, Windows version, uptime, CPU, RAM, disks, and the IP, gateway and MAC of the real network adapter.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0 - 2026-12-23
+
+### Added
+- `FIND` bar above the console. It searches the command output, marks and counts every match, and jumps between them with the arrows, `Enter` or `F3`.
+
+### Fixed
+- An update failed when a window from before the previous update was still open.
+
 ## 2.1.1 - 2026-12-23
 
 ### Fixed

@@ -57,7 +57,10 @@ try {
     Check 'program untouched after refusals' (Get-Content "$app\ZenCommand.exe") 'old program'
 
     $rel.Version = $good
-    $svc.Install("$work\u.zip", $rel, "$work\x3")
+    Copy-Item "$env:windir\System32\PING.EXE" "$app\ZenCommand.previous.exe" # Stands in for an older copy that is still open.
+    $open = Start-Process "$app\ZenCommand.previous.exe" '-n 60 127.0.0.1' -WindowStyle Hidden -PassThru
+    try { $svc.Install("$work\u.zip", $rel, "$work\x3") } finally { $open.Kill(); $open.WaitForExit() }
+    Check 'older copy that is still open is renamed' @(Get-ChildItem "$app\ZenCommand.older_*.exe").Count 1
     Check 'program replaced' (Get-FileHash "$app\ZenCommand.exe").Hash (Get-FileHash $Exe).Hash
     Check 'old program kept' (Get-Content "$app\ZenCommand.previous.exe") 'old program'
     Check 'settings kept' (Get-Content "$app\config\settings.json") 'my settings'

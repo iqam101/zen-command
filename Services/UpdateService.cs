@@ -135,7 +135,12 @@ namespace ZenCommand.Services
             string staged = Path.Combine(_appDir, "ZenCommand.update.exe");
             string previous = Path.Combine(_appDir, PreviousExeName);
             File.Copy(newExe, staged, true);
-            if (File.Exists(previous)) File.Delete(previous);
+            if (File.Exists(previous))
+            {
+                // A window opened before the last update still uses this file. It cannot be deleted then, only renamed.
+                try { File.Delete(previous); }
+                catch (UnauthorizedAccessException) { File.Move(previous, Path.Combine(_appDir, string.Format("ZenCommand.older_{0:yyyyMMdd_HHmmss}.exe", DateTime.Now))); }
+            }
             File.Move(_exePath, previous);
             try
             {

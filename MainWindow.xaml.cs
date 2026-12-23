@@ -85,7 +85,18 @@ namespace ZenCommand
 
         private void MainWindow_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+            bool inConsole = TxtConsoleOutput.IsKeyboardFocusWithin || TxtFindOutput.IsKeyboardFocusWithin;
+            if (e.Key == Key.F && (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) || (Keyboard.Modifiers == ModifierKeys.Control && inConsole)))
+            {
+                FocusOutputSearch();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.F3)
+            {
+                StepMatch(Keyboard.Modifiers == ModifierKeys.Shift ? -1 : 1);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 TxtSearch.Focus();
                 TxtSearch.SelectAll();
@@ -100,6 +111,7 @@ namespace ZenCommand
                     e.Handled = true;
                     return;
                 }
+                if (inConsole) TxtFindOutput.Clear();
             }
         }
 
@@ -176,6 +188,7 @@ namespace ZenCommand
             var button = new Button { Tag = _allCommands.FirstOrDefault(c => c.Id == commandId) };
             if (dialog == "info") BtnInfo_Click(button, null);
             else if (dialog == "prerun") ShowPreRun((CommandItem)button.Tag, false);
+            else if (dialog == "find") TxtFindOutput.Text = commandId;
         }
 
         public void SaveVisualScreenshot(string filePath)
@@ -569,7 +582,8 @@ namespace ZenCommand
 
             string rule = new string('-', 70);
             _output.Enqueue(rule);
-            _output.Enqueue(string.Format("[{0:HH:mm:ss}] > {1}", DateTime.Now, cmd.Title));
+            _lastRunHeader = string.Format("[{0:HH:mm:ss}] > {1}", DateTime.Now, cmd.Title);
+            _output.Enqueue(_lastRunHeader);
             if (values != null)
                 foreach (var v in values) _output.Enqueue("  " + v.Key + " = " + v.Value);
             _output.Enqueue(rule);
